@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kala</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root { --bg:#131314; --rail:#1e1f20; --pill:#282a2c; --line:rgba(255,255,255,0.08); --ink:#e3e3e3; }
+    body { background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; }
+    .rail { background:var(--rail); border-color:var(--line); }
+    .line { border-color:var(--line); }
+    .composer { background:var(--pill); border:1px solid rgba(255,255,255,0.06); }
+    .prose-ai { font-size:0.98rem; line-height:1.76; color:var(--ink); }
+    .prose-ai > :first-child { margin-top:0; }
+    .prose-ai h1,.prose-ai h2,.prose-ai h3 { color:#fff; font-weight:600; margin:1.2rem 0 0.45rem; }
+    .prose-ai p { margin:0.6rem 0; }
+    .prose-ai ul,.prose-ai ol { padding-left:1.35rem; margin:0.5rem 0; }
+    .prose-ai pre { background:#0e0f10; border:1px solid var(--line); border-radius:12px; padding:14px; overflow-x:auto; }
+    .prose-ai code { background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:6px; }
+    .prose-ai pre code { background:transparent; padding:0; }
+    .spark { animation:sp 1.4s ease-in-out infinite; }
+    @keyframes sp { 0%,100%{opacity:.45} 50%{opacity:1} }
+  </style>
+</head>
+<body class="h-screen flex overflow-hidden">
+
+  <!-- Sidebar Menu -->
+  <aside id="rail" class="w-64 rail border-r flex flex-col shrink-0">
+    <div class="h-14 px-4 flex items-center justify-between">
+      <button onclick="toggleRail()" class="text-slate-400 hover:text-white text-sm px-1.5 py-1 rounded-md hover:bg-white/5">☰</button>
+      <span class="text-sm font-medium text-white">Kala</span>
+      <span class="w-6"></span>
+    </div>
+
+    <div class="px-3 pb-2 space-y-1">
+      <button onclick="newChat()" class="w-full py-2.5 px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-sm text-slate-100 flex items-center justify-between transition">
+        <span>New chat</span><span>+</span>
+      </button>
+      <button onclick="openMenuSection('keys')" class="w-full py-2 px-3.5 rounded-lg hover:bg-white/5 text-xs text-slate-300 flex items-center justify-between transition">
+        <span>API Keys & Quota</span><span class="text-slate-500">→</span>
+      </button>
+      <button onclick="openMenuSection('endpoints')" class="w-full py-2 px-3.5 rounded-lg hover:bg-white/5 text-xs text-slate-300 flex items-center justify-between transition">
+        <span>Endpoints & Auth</span><span class="text-slate-500">→</span>
+      </button>
+    </div>
+
+    <div class="px-4 pt-3 pb-1.5 text-[11px] font-medium text-slate-500">Recent</div>
+    <div id="historyList" class="flex-1 overflow-y-auto px-2 space-y-0.5 text-[13px]"></div>
+
+    <div class="p-3 border-t line flex items-center justify-between text-xs">
+      <button onclick="openMenuSection('keys')" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 text-slate-200 truncate">
+        <span id="quotaDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="quotaText">250/250 left</span>
+      </button>
+      <button onclick="refreshUsage()" class="text-[11px] text-slate-400 hover:text-white">Sync</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="h-14 px-5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <button id="openRailBtn" onclick="toggleRail()" class="hidden text-slate-400 hover:text-white text-sm px-2 py-1 rounded-md hover:bg-white/5">☰</button>
+        <select id="modelSelect" class="bg-transparent hover:bg-white/5 text-sm font-medium text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none">
+          <option value="auto" class="bg-[#1e1f20]">Auto (Smart route)</option>
+          <option value="kala-api" class="bg-[#1e1f20]">Kala API (/v1)</option>
+          <option value="ollama:kala:latest" class="bg-[#1e1f20]">kala:latest</option>
+          <option value="ollama:qwen3-vl:2b" class="bg-[#1e1f20]">qwen3-vl:2b</option>
+          <option value="external" class="bg-[#1e1f20]">External API</option>
+        </select>
+
+        <div class="inline-flex bg-white/[0.05] rounded-full p-0.5 text-xs">
+          <button id="modeAutoBtn" onclick="setMode('auto')" class="px-3 py-1 rounded-full bg-white/[0.14] text-white font-medium">Auto</button>
+          <button id="modeChatBtn" onclick="setMode('chat')" class="px-3 py-1 rounded-full text-slate-400 hover:text-white">Chat</button>
+          <button id="modeResearchBtn" onclick="setMode('research')" class="px-3 py-1 rounded-full text-slate-400 hover:text-white">Deep Research</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300">250 / 250 today</span>
+        <button onclick="clearCurrentChat()" class="text-xs px-3 py-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/5">Clear</button>
+      </div>
+    </header>
+
+    <main id="chatScroll" class="flex-1 overflow-y-auto px-6 py-8">
+      <div id="chatContainer" class="max-w-[760px] mx-auto space-y-8"></div>
+    </main>
+
+    <div class="px-6 pb-6 pt-2">
+      <div class="max-w-[760px] mx-auto">
+        <div id="attachmentChips" class="flex flex-wrap gap-2 mb-2"></div>
+        <div class="composer rounded-[28px] px-3.5 py-2.5 flex items-end gap-2">
+          <label class="cursor-pointer p-2 text-slate-400 hover:text-white rounded-full hover:bg-white/5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
+            <input id="fileInput" type="file" multiple class="hidden" onchange="handleFiles(this.files)" />
+          </label>
+          <textarea id="promptInput" rows="1" placeholder="Message Kala" class="flex-1 bg-transparent text-[15px] text-slate-100 placeholder-slate-500 resize-none focus:outline-none py-1.5 max-h-44"></textarea>
+          <button onclick="sendMessage()" class="w-9 h-9 rounded-full bg-white text-[#131314] hover:bg-slate-200 flex items-center justify-center text-sm font-semibold shrink-0">↑</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Menu Section Modal (API Keys & Quota / Endpoints) -->
+  <div id="menuModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="w-full max-w-2xl bg-[#18191c] border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col sm:flex-row min-h-[440px]">
+
+      <!-- Left Modal Nav -->
+      <div class="w-full sm:w-48 bg-[#121316] border-b sm:border-b-0 sm:border-r border-white/[0.07] p-4 flex flex-col justify-between">
+        <div class="space-y-1">
+          <div class="px-2.5 pb-2 text-[11px] font-medium uppercase tracking-wider text-slate-500">Workspace</div>
+          <button id="secKeysBtn" onclick="switchMenuSection('keys')" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.09] text-white transition">
+            API Keys & Quota
+          </button>
+          <button id="secEndpointsBtn" onclick="switchMenuSection('endpoints')" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.04] transition">
+            Endpoints
+          </button>
+        </div>
+        <div class="hidden sm:block px-2.5 pt-4 border-t border-white/[0.06] text-[11px] text-slate-500">
+          Kala API v1
+        </div>
+      </div>
+
+      <!-- Right Modal Content -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <div class="px-6 py-4 border-b border-white/[0.07] flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">API Keys & Quota</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Connect any device with a daily chat limit.</p>
+          </div>
+          <button onclick="closeMenuModal()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] flex items-center justify-center text-sm transition">✕</button>
+        </div>
+
+        <div class="flex-1 p-6 overflow-y-auto space-y-5 text-xs">
+          <!-- API Keys Section -->
+          <div id="secKeys" class="space-y-5">
+            <!-- Quota Card -->
+            <div class="rounded-xl bg-[#121316] border border-white/[0.07] p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-medium text-slate-400">Daily Usage</span>
+                <span class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-400/20">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Active
+                </span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <div class="text-2xl font-semibold text-white tabular-nums tracking-tight" id="quotaHeroRem">250</div>
+                <div class="text-[11px] text-slate-400 font-mono" id="usageSummary">Used 0 of 250 today</div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                <div id="quotaBar" class="h-full bg-indigo-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Create Key Form -->
+            <div class="space-y-3">
+              <div class="text-[11px] font-medium text-slate-300">Generate New Key</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1.5">API Base URL</label>
+                  <input id="kalaApiBase" type="text" placeholder="http://127.0.0.1:8080" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1.5">Admin Secret</label>
+                  <input id="adminSecret" type="password" placeholder="X-Admin-Secret" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div class="col-span-2">
+                  <label class="block text-[11px] text-slate-400 mb-1.5">Device Label</label>
+                  <input id="keyLabel" type="text" placeholder="e.g. Phone, Laptop" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1.5">Daily Limit</label>
+                  <input id="keyLimit" type="number" value="250" min="1" max="10000" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 font-mono transition" />
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button onclick="generateKalaKey()" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-200 text-[#121316] font-semibold focus:outline-none transition">Generate API Key</button>
+                <button onclick="refreshUsage()" class="px-3.5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/10 text-slate-200 font-medium focus:outline-none transition">Sync Quota</button>
+              </div>
+            </div>
+
+            <!-- Newly Created Key Banner -->
+            <div id="newKeyBox" class="hidden p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 space-y-2">
+              <div class="text-[11px] text-emerald-300 font-medium">Key created — copy and store it safely</div>
+              <div class="flex items-center justify-between gap-2 bg-black/30 rounded-lg px-3 py-2">
+                <code id="newKeyValue" class="font-mono text-[11px] text-white break-all"></code>
+                <button onclick="copyNewKey()" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white text-[11px] shrink-0 transition">Copy</button>
+              </div>
+            </div>
+
+            <!-- Active Key -->
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1.5">Active Key for This Browser</label>
+              <input id="activeKalaKey" type="text" placeholder="kala-..." class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 font-mono transition" />
+            </div>
+          </div>
+
+          <!-- Endpoints Section -->
+          <div id="secEndpoints" class="hidden space-y-4">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1.5">Ollama Base URL</label>
+              <input id="ollamaUrl" type="text" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1.5">External OpenAI-Compatible URL</label>
+              <input id="extUrl" type="text" placeholder="https://api.openai.com/v1" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1.5">External API Key</label>
+              <input id="extKey" type="password" placeholder="sk-..." class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1.5">External Model</label>
+              <input id="extModel" type="text" placeholder="gpt-4o-mini" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
+            </div>
+          </div>
+        </div>
+
+        <div class="px-6 py-3.5 border-t border-white/[0.07] bg-[#121316]/60 flex justify-end gap-2">
+          <button onclick="closeMenuModal()" class="px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-white/[0.06] transition">Close</button>
+          <button onclick="saveMenuSettings()" class="px-4 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-[#121316] font-semibold transition">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const defaultOllama = "http://127.0.0.1:11434";
+  const defaultApiBase = window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8080";
+  let state = {
+    chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
+    activeId: null,
+    mode: "auto",
+    attachments: [],
+    loading: false,
+    quota: JSON.parse(localStorage.getItem("kala_quota_v6") || '{"used":0,"limit":250}'),
+    settings: JSON.parse(localStorage.getItem("kala_settings_v6") || JSON.stringify({
+      ollamaUrl: defaultOllama, apiBase: defaultApiBase, adminSecret: "", activeKey: "", extUrl: "", extKey: "", extModel: ""
+    }))
+  };
+
+  function saveState() {
+    localStorage.setItem("kala_chats_v6", JSON.stringify(state.chats));
+    localStorage.setItem("kala_quota_v6", JSON.stringify(state.quota));
+    localStorage.setItem("kala_settings_v6", JSON.stringify(state.settings));
+  }
+  function currentChat() { return state.chats.find(c => c.id === state.activeId); }
+  function toggleRail() {
+    const h = document.getElementById("rail").classList.toggle("hidden");
+    document.getElementById("openRailBtn").classList.toggle("hidden", !h);
+  }
+  function openMenuSection(sec) {
+    kalaApiBase.value = state.settings.apiBase || defaultApiBase;
+    adminSecret.value = state.settings.adminSecret || "";
+    activeKalaKey.value = state.settings.activeKey || "";
+    ollamaUrl.value = state.settings.ollamaUrl || defaultOllama;
+    extUrl.value = state.settings.extUrl || "";
+    extKey.value = state.settings.extKey || "";
+    extModel.value = state.settings.extModel || "";
+    switchMenuSection(sec);
+    menuModal.classList.remove("hidden"); menuModal.classList.add("flex");
+  }
+  function switchMenuSection(sec) {
+    secKeys.classList.toggle("hidden", sec !== "keys");
+    secEndpoints.classList.toggle("hidden", sec !== "endpoints");
+    secKeysBtn.className = sec === "keys" ? "px-3 py-1.5 rounded-md bg-white/[0.14] text-white font-medium" : "px-3 py-1.5 rounded-md text-slate-400 hover:text-white";
+    secEndpointsBtn.className = sec === "endpoints" ? "px-3 py-1.5 rounded-md bg-white/[0.14] text-white font-medium" : "px-3 py-1.5 rounded-md text-slate-400 hover:text-white";
+  }
+  function closeMenuModal() { menuModal.classList.add("hidden"); menuModal.classList.remove("flex"); }
+  function saveMenuSettings() {
+    state.settings = {
+      apiBase: (kalaApiBase.value || defaultApiBase).trim().replace(/\/$/, ""),
+      adminSecret: adminSecret.value.trim(),
+      activeKey: activeKalaKey.value.trim(),
+      ollamaUrl: (ollamaUrl.value || defaultOllama).trim().replace(/\/$/, ""),
+      extUrl: extUrl.value.trim().replace(/\/$/, ""),
+      extKey: extKey.value.trim(),
+      extModel: extModel.value.trim()
+    };
+    saveState(); renderQuota(); closeMenuModal();
+  }
+  function renderQuota() {
+    const rem = Math.max(0, (state.quota.limit || 250) - (state.quota.used || 0));
+    quotaText.textContent = `${rem}/${state.quota.limit || 250} left`;
+    headerQuota.textContent = `${rem} / ${state.quota.limit || 250} today`;
+    quotaDot.className = rem === 0 ? "w-2 h-2 rounded-full bg-rose-400" : "w-2 h-2 rounded-full bg-emerald-400";
+    const pct = Math.min(100, Math.round(((state.quota.used || 0) / Math.max(1, state.quota.limit || 250)) * 100));
+    const hero = document.getElementById("quotaHeroRem");
+    const bar = document.getElementById("quotaBar");
+    if (hero) hero.textContent = rem;
+    if (bar) bar.style.width = pct + "%";
+    usageSummary.textContent = `Used ${state.quota.used || 0} of ${state.quota.limit || 250} today`;
+  }
+  async function generateKalaKey() {
+    const base = (kalaApiBase.value || state.settings.apiBase || defaultApiBase).replace(/\/$/, "");
+    const secret = adminSecret.value.trim();
+    const label = (keyLabel.value || "device").trim();
+    const daily_limit = Number(keyLimit.value || 250);
+    if (!secret) return alert("Enter your X-Admin-Secret first.");
+    const r = await fetch(`${base}/v1/keys/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Admin-Secret": secret },
+      body: JSON.stringify({ label, daily_limit })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return alert(data.detail || `Failed (${r.status})`);
+    state.settings.apiBase = base;
+    state.settings.adminSecret = secret;
+    state.settings.activeKey = data.api_key;
+    activeKalaKey.value = data.api_key;
+    newKeyValue.textContent = data.api_key;
+    newKeyBox.classList.remove("hidden");
+    state.quota = { used: 0, limit: daily_limit };
+    saveState(); renderQuota();
+  }
+  function copyNewKey() { navigator.clipboard.writeText(newKeyValue.textContent || ""); }
+  async function refreshUsage() {
+    const base = (state.settings.apiBase || defaultApiBase).replace(/\/$/, "");
+    const key = (activeKalaKey.value || state.settings.activeKey || "").trim();
+    if (!key) return renderQuota();
+    try {
+      const r = await fetch(`${base}/v1/usage`, { headers: { Authorization: `Bearer ${key}` } });
+      if (!r.ok) return;
+      const d = await r.json();
+      state.quota = { used: d.used ?? 0, limit: d.daily_limit ?? 250 };
+      saveState(); renderQuota();
+    } catch {}
+  }
+
+  function setMode(m) {
+    state.mode = m;
+    for (const k of ["auto","chat","research"]) {
+      const id = k === "auto" ? "modeAutoBtn" : k === "chat" ? "modeChatBtn" : "modeResearchBtn";
+      document.getElementById(id).className = k === m ? "px-3 py-1 rounded-full bg-white/[0.14] text-white font-medium" : "px-3 py-1 rounded-full text-slate-400 hover:text-white";
+    }
+  }
+  function routeAutomatically(text, hasImages) {
+    const sel = modelSelect.value;
+    const researchRe = /\b(research|analyze|analyse|compare|comparison|benchmark|audit|architecture|pros and cons|deep dive|report)\b/i;
+    const effectiveMode = state.mode === "auto" ? (researchRe.test(text) || text.length > 260 ? "research" : "chat") : state.mode;
+    let model = "kala:latest";
+    if (sel === "kala-api") model = "kala-api";
+    else if (sel === "external") model = "external";
+    else if (hasImages) model = "qwen3-vl:2b";
+    else if (sel !== "auto") model = sel.replace("ollama:", "");
+    return { effectiveMode, model };
+  }
+  function newChat() {
+    const id = Date.now().toString();
+    state.chats.unshift({ id, title: "New chat", messages: [] });
+    state.activeId = id; state.attachments = []; renderAttachments(); saveState(); render();
+  }
+  function clearCurrentChat() { const c = currentChat(); if (!c) return; c.messages = []; c.title = "New chat"; saveState(); render(); }
+  function deleteChat(id, e) {
+    e.stopPropagation();
+    state.chats = state.chats.filter(c => c.id !== id);
+    if (state.activeId === id) { state.activeId = state.chats[0]?.id || null; if (!state.activeId) return newChat(); }
+    saveState(); render();
+  }
+  async function handleFiles(fileList) {
+    for (const file of fileList) {
+      if (file.type.startsWith("image/")) {
+        const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(file); });
+        state.attachments.push({ kind: "image", name: file.name, base64: b64 });
+      } else {
+        try {
+          const fd = new FormData(); fd.append("file", file);
+          const resp = await fetch(`${state.settings.apiBase || defaultApiBase}/extract`, { method: "POST", body: fd });
+          const data = resp.ok ? await resp.json() : { text: await file.text() };
+          state.attachments.push({ kind: "text", name: file.name, text: (data.text || "").slice(0, 12000) });
+        } catch {
+          const text = await file.text().catch(() => "");
+          state.attachments.push({ kind: "text", name: file.name, text: text.slice(0, 12000) });
+        }
+      }
+    }
+    renderAttachments(); fileInput.value = "";
+  }
+  function removeAttachment(i) { state.attachments.splice(i, 1); renderAttachments(); }
+  function renderAttachments() {
+    attachmentChips.innerHTML = state.attachments.map((a, i) => `<span class="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full bg-white/[0.08] text-slate-200">${a.name}<button onclick="removeAttachment(${i})">×</button></span>`).join("");
+  }
+
+  async function sendMessage(overrideText) {
+    if (state.loading) return;
+    const rawText = (overrideText ?? promptInput.value).trim();
+    if (!rawText && !state.attachments.length) return;
+    const chat = currentChat(); if (!chat) return;
+
+    const parts = [rawText], images = [];
+    for (const a of state.attachments) {
+      if (a.kind === "image") images.push(a.base64);
+      else if (a.text) parts.push(`\n\n${a.text}`);
+    }
+    const { effectiveMode, model } = routeAutomatically(rawText, images.length > 0);
+    chat.messages.push({ role: "user", content: rawText || "[Attached files]", rawPrompt: parts.join("").trim(), images });
+    if (chat.title === "New chat") chat.title = (rawText || "Session").slice(0, 34);
+    state.attachments = []; renderAttachments(); promptInput.value = ""; promptInput.style.height = "auto";
+    state.loading = true; saveState(); render();
+
+    const row = document.createElement("div");
+    row.className = "flex items-start gap-3.5";
+    row.innerHTML = `<div class="w-7 h-7 rounded-full bg-[#a8c7fa]/15 text-[#a8c7fa] flex items-center justify-center text-sm spark">✦</div><div class="text-sm text-slate-400 pt-1">${effectiveMode === "research" ? "Researching" : "Thinking"} · <span class="font-mono text-xs">${model}</span></div>`;
+    chatContainer.appendChild(row);
+    chatScroll.scrollTop = chatScroll.scrollHeight;
+
+    const sys = (effectiveMode === "research"
+      ? "You are Kala. Provide a thorough, structured Deep Research answer with clear headings and zero filler."
+      : "You are Kala, a direct, helpful AI assistant built by Ravichandra. Never claim to be created by Anthropic, OpenAI, or Google. Reply naturally and briefly to casual chat.") + ` Local time: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST.`;
+
+    const t0 = performance.now();
+    try {
+      let reply = "", badge = model;
+      if (model === "kala-api") {
+        if (!state.settings.activeKey) throw new Error("Generate or paste a Kala API key under API Keys & Quota.");
+        const r = await fetch(`${(state.settings.apiBase || defaultApiBase).replace(/\/$/, "")}/v1/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.settings.activeKey}` },
+          body: JSON.stringify({ model: "kala:latest", messages: [{ role: "system", content: sys }, ...chat.messages.map(m => ({ role: m.role, content: m.rawPrompt || m.content }))] })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+        reply = d.choices?.[0]?.message?.content || "No response.";
+        if (d.usage && typeof d.usage.daily_remaining === "number") {
+          state.quota.limit = d.usage.daily_limit || 250;
+          state.quota.used = Math.max(0, state.quota.limit - d.usage.daily_remaining);
+        }
+      } else if (model === "external") {
+        const { extUrl, extKey, extModel } = state.settings;
+        if (!extUrl || !extKey || !extModel) throw new Error("Configure External API under Endpoints.");
+        badge = extModel;
+        const r = await fetch(`${extUrl}/chat/completions`, {
+          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${extKey}` },
+          body: JSON.stringify({ model: extModel, messages: [{ role: "system", content: sys }, ...chat.messages.map(m => ({ role: m.role, content: m.rawPrompt || m.content }))], stream: false })
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        reply = (await r.json()).choices?.[0]?.message?.content || "No response.";
+      } else {
+        const r = await fetch(`${(state.settings.ollamaUrl || defaultOllama)}/api/chat`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: sys },
+              ...chat.messages.map(m => ({
+                role: m.role,
+                content: m.rawPrompt || m.content,
+                ...(m.images?.length ? { images: m.images } : {})
+              }))
+            ],
+            stream: false,
+            keep_alive: "30m",
+            options: {
+              num_ctx: 2048,
+              num_predict: effectiveMode === "research" ? 900 : 256,
+              temperature: 0.6
+            }
+          })
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        reply = (await r.json()).message?.content || "No response.";
+      }
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
+      chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed });
+    } catch (e) {
+      chat.messages.push({ role: "assistant", content: `> ${e.message}`, model: "system", mode: effectiveMode, elapsed: "0s" });
+    } finally {
+      state.loading = false; saveState(); renderQuota(); render();
+    }
+  }
+
+  function render() {
+    historyList.innerHTML = state.chats.map(c =>
+      `<div onclick="state.activeId='${c.id}'; render();" class="group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${c.id === state.activeId ? 'bg-white/[0.10] text-white' : 'text-slate-400 hover:bg-white/5'}">
+        <span class="truncate">${c.title}</span><button onclick="deleteChat('${c.id}', event)" class="opacity-0 group-hover:opacity-75 ml-2">×</button>
+      </div>`
+    ).join("");
+    const chat = currentChat();
+    if (!chat || !chat.messages.length) {
+      chatContainer.innerHTML = `<div class="py-24 max-w-xl mx-auto space-y-3"><h1 class="text-3xl font-medium text-white">Hello, Ravichandra</h1><p class="text-sm text-slate-400">Mint 250/day Kala API keys from the sidebar menu or chat with Auto routing.</p></div>`;
+      return;
+    }
+    chatContainer.innerHTML = chat.messages.map(m => m.role === "user"
+      ? `<div class="flex justify-end"><div class="max-w-[75%] rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${m.content}</div></div>`
+      : `<div class="flex items-start gap-3.5"><div class="w-7 h-7 rounded-full bg-[#a8c7fa]/15 text-[#a8c7fa] flex items-center justify-center text-sm shrink-0 mt-0.5">✦</div><div class="flex-1 min-w-0 space-y-1.5"><div class="prose-ai">${marked.parse(m.content || "")}</div><div class="flex items-center gap-3 text-xs text-slate-500"><button onclick='navigator.clipboard.writeText(${JSON.stringify(m.content)})' class="hover:text-slate-200">Copy</button><span>${m.mode === "research" ? "Deep Research · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
+    ).join("");
+    chatScroll.scrollTop = chatScroll.scrollHeight;
+  }
+
+  promptInput.addEventListener("input", () => { promptInput.style.height = "auto"; promptInput.style.height = Math.min(promptInput.scrollHeight, 176) + "px"; });
+  promptInput.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+
+  renderQuota(); refreshUsage();
+  if (!state.chats.length) newChat(); else { state.activeId = state.chats[0].id; render(); }
+</script>
+</body>
+</html>
+
+
+
