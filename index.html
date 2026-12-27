@@ -1201,27 +1201,42 @@ if (typeof _origOpenKalaSettings === "function") {
   };
 }
 </script>
-<div id="kalaAuthGate" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+<div id="kalaAuthGate" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
   <div class="w-full max-w-md rounded-2xl border border-white/10 bg-[#121318] p-6 text-slate-100 shadow-2xl space-y-4">
     <div class="space-y-1">
       <div class="text-xs font-mono uppercase tracking-wider text-indigo-300">Kala AI</div>
-      <h2 class="text-xl font-semibold text-white">Sign up or log in</h2>
-      <p class="text-xs text-slate-400">Open to everyone. Use Google or your email to start chatting.</p>
+      <h2 id="kalaAuthTitle" class="text-xl font-semibold text-white">Log in to Kala</h2>
+      <p id="kalaAuthSub" class="text-xs text-slate-400">Open to everyone. Sign in or create an account to chat.</p>
     </div>
 
-    <!-- Email Sign-Up / Login Form -->
-    <form onsubmit="submitKalaEmailAuth(event)" class="space-y-2.5">
-      <input id="kalaAuthName" type="text" placeholder="Your name" required
-        class="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
+    <!-- Mode Switch Tabs -->
+    <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/40 p-1 text-xs">
+      <button type="button" id="tabLogin" onclick="setKalaAuthMode('login')" class="rounded-lg py-1.5 font-medium bg-white/10 text-white">Log in</button>
+      <button type="button" id="tabSignup" onclick="setKalaAuthMode('signup')" class="rounded-lg py-1.5 font-medium text-slate-400 hover:text-white">Sign up</button>
+      <button type="button" id="tabReset" onclick="setKalaAuthMode('reset')" class="rounded-lg py-1.5 font-medium text-slate-400 hover:text-white">Reset</button>
+    </div>
+
+    <form onsubmit="handleKalaAuthSubmit(event)" class="space-y-2.5">
+      <input id="kalaAuthName" type="text" placeholder="Full name"
+        class="hidden w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
       <input id="kalaAuthEmail" type="email" placeholder="you@example.com" required
         class="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
-      <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer pt-0.5">
-        <input id="kalaSessionOnlyCheckbox" type="checkbox" class="accent-indigo-400">
-        <span>Login for this session only (clear when tab closes)</span>
-      </label>
-      <button type="submit"
+      <input id="kalaAuthPassword" type="password" placeholder="Password"
+        class="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
+      <input id="kalaAuthOtp" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP code"
+        class="hidden w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60 font-mono tracking-widest">
+
+      <div id="kalaRememberRow" class="flex items-center justify-between text-[11px] text-slate-400">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input id="kalaSessionOnlyCheckbox" type="checkbox" class="accent-indigo-400">
+          <span>This session only</span>
+        </label>
+        <button type="button" onclick="setKalaAuthMode('reset')" class="text-indigo-300 hover:underline">Forgot password?</button>
+      </div>
+
+      <button type="submit" id="kalaAuthSubmitBtn"
         class="w-full rounded-xl bg-white text-black font-medium py-2.5 text-xs hover:bg-slate-200 transition">
-        Continue with Email
+        Log in
       </button>
     </form>
 
@@ -1231,24 +1246,17 @@ if (typeof _origOpenKalaSettings === "function") {
       <div class="h-px flex-1 bg-white/10"></div>
     </div>
 
-    <!-- Direct Google Sign-Up -->
     <div id="kalaGateGoogleBtn" class="min-h-[40px] flex items-center justify-center"></div>
-
-    <button type="button" onclick="continueKalaAsGuest()"
-      class="w-full rounded-xl border border-white/10 py-2 text-[11px] text-slate-400 hover:text-white hover:bg-white/5 transition">
-      Skip for now (continue as guest)
-    </button>
-
-    <p id="kalaGateHint" class="text-[11px] text-slate-500 text-center min-h-[14px]"></p>
+    <p id="kalaGateHint" class="text-[11px] text-slate-400 text-center min-h-[14px]"></p>
   </div>
 </div>
 
 <script>
 (function() {
-  var CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+  var CLIENT_ID = "PASTE_REAL_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com";
   var LOCAL_KEY = "kala_google_auth_v1";
   var SESSION_KEY = "kala_google_auth_session_v1";
-  var GUEST_KEY = "kala_guest_dismissed_v1";
+  var mode = "login";
 
   function readAuth() {
     try { var s = sessionStorage.getItem(SESSION_KEY); if (s) return JSON.parse(s); } catch (e) {}
@@ -1265,45 +1273,61 @@ if (typeof _origOpenKalaSettings === "function") {
 
   window.getKalaAuth = readAuth;
 
-  window.signOutKalaGoogle = function() {
-    localStorage.removeItem(LOCAL_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-    if (typeof window.renderKalaAuthUI === "function") window.renderKalaAuthUI();
+  window.setKalaAuthMode = function(nextMode) {
+    mode = nextMode;
+    var title = document.getElementById("kalaAuthTitle");
+    var sub = document.getElementById("kalaAuthSub");
+    var nameEl = document.getElementById("kalaAuthName");
+    var passEl = document.getElementById("kalaAuthPassword");
+    var otpEl = document.getElementById("kalaAuthOtp");
+    var remRow = document.getElementById("kalaRememberRow");
+    var btn = document.getElementById("kalaAuthSubmitBtn");
+    var hint = document.getElementById("kalaGateHint");
+
+    ["login", "signup", "reset"].forEach(function(m) {
+      var tab = document.getElementById("tab" + m.charAt(0).toUpperCase() + m.slice(1));
+      if (!tab) return;
+      var active = m === mode;
+      tab.className = "rounded-lg py-1.5 font-medium " + (active ? "bg-white/10 text-white" : "text-slate-400 hover:text-white");
+    });
+
+    if (hint) hint.textContent = "";
+    if (mode === "login") {
+      title.textContent = "Log in to Kala";
+      sub.textContent = "Use your email & password, or continue with Google.";
+      nameEl.classList.add("hidden");
+      passEl.classList.remove("hidden");
+      otpEl.classList.add("hidden");
+      remRow.classList.remove("hidden");
+      btn.textContent = "Log in";
+    } else if (mode === "signup") {
+      title.textContent = "Create your Kala account";
+      sub.textContent = "Sign up with email verification (OTP) or Google.";
+      nameEl.classList.remove("hidden");
+      passEl.classList.remove("hidden");
+      otpEl.classList.add("hidden");
+      remRow.classList.remove("hidden");
+      btn.textContent = "Send OTP & Sign up";
+    } else {
+      title.textContent = "Reset password";
+      sub.textContent = "Enter your email to receive a reset link or OTP.";
+      nameEl.classList.add("hidden");
+      passEl.classList.add("hidden");
+      otpEl.classList.add("hidden");
+      remRow.classList.add("hidden");
+      btn.textContent = "Send reset email";
+    }
   };
 
-  window.openKalaAuthGate = function() {
-    var gate = document.getElementById("kalaAuthGate");
-    if (!gate) return;
-    gate.classList.remove("hidden"); gate.classList.add("flex");
-    mountGoogleButtons();
-  };
-
-  window.closeKalaAuthGate = function() {
-    var gate = document.getElementById("kalaAuthGate");
-    if (!gate) return;
-    gate.classList.add("hidden"); gate.classList.remove("flex");
-  };
-
-  window.continueKalaAsGuest = function() {
-    sessionStorage.setItem(GUEST_KEY, "1");
-    window.closeKalaAuthGate();
-  };
-
-  window.submitKalaEmailAuth = function(e) {
+  window.handleKalaAuthSubmit = function(e) {
     e.preventDefault();
-    var name = (document.getElementById("kalaAuthName").value || "").trim();
+    var hint = document.getElementById("kalaGateHint");
     var email = (document.getElementById("kalaAuthEmail").value || "").trim();
-    var sessionOnly = !!(document.getElementById("kalaSessionOnlyCheckbox") && document.getElementById("kalaSessionOnlyCheckbox").checked);
     if (!email) return;
-    writeAuth({
-      provider: "email",
-      token: "",
-      name: name || email.split("@")[0],
-      email: email,
-      sessionOnly: sessionOnly
-    }, sessionOnly);
-    window.closeKalaAuthGate();
-    if (typeof window.renderKalaAuthUI === "function") window.renderKalaAuthUI();
+    if (hint) {
+      hint.textContent = "Connect Supabase Auth or a Worker email API (e.g., Resend) to enable live OTP & password reset for " + email + ".";
+      hint.className = "text-[11px] text-amber-300 text-center min-h-[14px]";
+    }
   };
 
   function handleCredential(res) {
@@ -1317,7 +1341,8 @@ if (typeof _origOpenKalaSettings === "function") {
       name: payload.name || "",
       sessionOnly: sessionOnly
     }, sessionOnly);
-    window.closeKalaAuthGate();
+    var gate = document.getElementById("kalaAuthGate");
+    if (gate) { gate.classList.add("hidden"); gate.classList.remove("flex"); }
     if (typeof window.renderKalaAuthUI === "function") window.renderKalaAuthUI();
   }
 
@@ -1325,15 +1350,11 @@ if (typeof _origOpenKalaSettings === "function") {
     var hint = document.getElementById("kalaGateHint");
     var gateWrap = document.getElementById("kalaGateGoogleBtn");
     var modalWrap = document.getElementById("ksGoogleBtnWrap");
-    if (!CLIENT_ID || CLIENT_ID.indexOf("YOUR_") === 0) {
-      if (hint) hint.textContent = "Google Sign-In requires a configured Client ID.";
+    if (!CLIENT_ID || CLIENT_ID.indexOf("PASTE_") === 0 || CLIENT_ID.indexOf("YOUR_") === 0) {
+      if (hint) hint.textContent = "Paste your real Google OAuth Client ID to show the Google button.";
       return;
     }
-    if (!window.google || !google.accounts || !google.accounts.id) {
-      if (hint) hint.textContent = "Loading Google Sign-In...";
-      return;
-    }
-    if (hint) hint.textContent = "";
+    if (!window.google || !google.accounts || !google.accounts.id) return;
     google.accounts.id.initialize({ client_id: CLIENT_ID, callback: handleCredential });
     if (gateWrap) {
       gateWrap.innerHTML = "";
@@ -1345,18 +1366,6 @@ if (typeof _origOpenKalaSettings === "function") {
     }
   }
 
-  var _origRender = window.renderKalaAuthUI;
-  window.renderKalaAuthUI = function() {
-    if (typeof _origRender === "function") _origRender();
-    var auth = readAuth();
-    var statusEl = document.getElementById("ksAuthStatus");
-    if (statusEl && auth && auth.provider === "email") {
-      statusEl.textContent = auth.email + " (local)";
-      statusEl.className = "text-[11px] font-mono text-amber-300";
-    }
-    if (!auth) mountGoogleButtons();
-  };
-
   window.addEventListener("DOMContentLoaded", function() {
     var tries = 0;
     var timer = setInterval(function() {
@@ -1365,8 +1374,10 @@ if (typeof _origOpenKalaSettings === "function") {
       if ((window.google && google.accounts && google.accounts.id) || tries > 20) clearInterval(timer);
     }, 250);
 
-    if (!readAuth() && !sessionStorage.getItem(GUEST_KEY)) {
-      window.openKalaAuthGate();
+    if (!readAuth()) {
+      var gate = document.getElementById("kalaAuthGate");
+      if (gate) { gate.classList.remove("hidden"); gate.classList.add("flex"); }
+      window.setKalaAuthMode("login");
     }
   });
 })();
