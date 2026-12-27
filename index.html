@@ -280,6 +280,7 @@
     }
 
   </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -1023,7 +1024,20 @@
         <div id="stab-privacy" class="kala-spanel hidden space-y-3 text-xs">
           <p class="text-slate-400">Chats and preferences stay in your browser. API keys stay server-side on Cloudflare Workers.</p>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="exportKalaChats()" class="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Export chats (JSON)</button>
+            <div class="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-300 font-medium">Google Account &amp; Cloud Backup</span>
+              <span id="ksAuthStatus" class="text-[11px] font-mono text-slate-400">Signed out</span>
+            </div>
+            <div id="ksGoogleBtnWrap" class="min-h-[38px]"></div>
+            <div id="ksCloudActions" class="hidden flex-wrap gap-2">
+              <button type="button" onclick="backupKalaToCloud()" class="rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 px-3 py-1.5 hover:bg-indigo-500/30">Backup now</button>
+              <button type="button" onclick="restoreKalaFromCloud()" class="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Restore backup</button>
+              <button type="button" onclick="signOutKalaGoogle()" class="rounded-lg border border-rose-500/30 text-rose-300 px-3 py-1.5 hover:bg-rose-500/10">Sign out</button>
+            </div>
+            <p id="ksBackupMsg" class="text-[11px] text-slate-400 hidden"></p>
+          </div>
+<button type="button" onclick="exportKalaChats()" class="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Export chats (JSON)</button>
             <button type="button" onclick="if(confirm('Clear all local chats?')){localStorage.removeItem('kala_chats_v6');location.reload();}" class="rounded-lg border border-rose-500/30 text-rose-300 px-3 py-1.5 hover:bg-rose-500/10">Delete all local chats</button>
           </div>
         </div>
@@ -1095,6 +1109,96 @@ function exportKalaChats() {
   a.href = URL.createObjectURL(blob);
   a.download = "kala-chats-backup.json";
   a.click();
+}
+</script>
+<script>
+const KALA_GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+const KALA_AUTH_KEY = "kala_google_auth_v1";
+const KALA_BACKUP_URL = "https://kala-ai.ravichandrasr091.workers.dev/v1/backup";
+
+function getKalaAuth() {
+  try { return JSON.parse(localStorage.getItem(KALA_AUTH_KEY) || "null"); } catch (e) { return null; }
+}
+function renderKalaAuthUI() {
+  var auth = getKalaAuth();
+  var statusEl = document.getElementById("ksAuthStatus");
+  var actionsEl = document.getElementById("ksCloudActions");
+  var btnWrap = document.getElementById("ksGoogleBtnWrap");
+  if (!statusEl || !actionsEl || !btnWrap) return;
+  if (auth && auth.token) {
+    statusEl.textContent = auth.email || "Signed in";
+    statusEl.className = "text-[11px] font-mono text-emerald-300";
+    actionsEl.classList.remove("hidden"); actionsEl.classList.add("flex");
+    btnWrap.innerHTML = "";
+  } else {
+    statusEl.textContent = "Signed out";
+    statusEl.className = "text-[11px] font-mono text-slate-400";
+    actionsEl.classList.add("hidden"); actionsEl.classList.remove("flex");
+    if (window.google && google.accounts && google.accounts.id && KALA_GOOGLE_CLIENT_ID.indexOf("YOUR_") !== 0) {
+      google.accounts.id.initialize({
+        client_id: KALA_GOOGLE_CLIENT_ID,
+        callback: function(res) {
+          var payload = {};
+          try { payload = JSON.parse(atob(res.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) {}
+          localStorage.setItem(KALA_AUTH_KEY, JSON.stringify({ token: res.credential, email: payload.email || "Google User", name: payload.name || "" }));
+          renderKalaAuthUI();
+        }
+      });
+      btnWrap.innerHTML = "";
+      google.accounts.id.renderButton(btnWrap, { theme: "filled_black", size: "medium", shape: "pill" });
+    }
+  }
+}
+function signOutKalaGoogle() {
+  localStorage.removeItem(KALA_AUTH_KEY);
+  renderKalaAuthUI();
+}
+function setKalaBackupMsg(text, isErr) {
+  var el = document.getElementById("ksBackupMsg");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "text-[11px] " + (isErr ? "text-rose-300" : "text-emerald-300");
+  el.classList.remove("hidden");
+}
+async function backupKalaToCloud() {
+  var auth = getKalaAuth();
+  if (!auth || !auth.token) return setKalaBackupMsg("Sign in with Google first.", true);
+  setKalaBackupMsg("Backing up...", false);
+  try {
+    var body = JSON.stringify({
+      chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
+      prefs: JSON.parse(localStorage.getItem("kala_prefs_v1") || "{}"),
+      updatedAt: new Date().toISOString()
+    });
+    var r = await fetch(KALA_BACKUP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + auth.token },
+      body: body
+    });
+    if (!r.ok) return setKalaBackupMsg("Backup failed (HTTP " + r.status + ").", true);
+    setKalaBackupMsg("Backup saved to cloud.", false);
+  } catch (e) { setKalaBackupMsg("Network error during backup.", true); }
+}
+async function restoreKalaFromCloud() {
+  var auth = getKalaAuth();
+  if (!auth || !auth.token) return setKalaBackupMsg("Sign in with Google first.", true);
+  setKalaBackupMsg("Restoring...", false);
+  try {
+    var r = await fetch(KALA_BACKUP_URL, { headers: { "Authorization": "Bearer " + auth.token } });
+    if (!r.ok) return setKalaBackupMsg("No backup found or auth expired (HTTP " + r.status + ").", true);
+    var d = await r.json();
+    if (Array.isArray(d.chats)) localStorage.setItem("kala_chats_v6", JSON.stringify(d.chats));
+    if (d.prefs && typeof d.prefs === "object") localStorage.setItem("kala_prefs_v1", JSON.stringify(d.prefs));
+    setKalaBackupMsg("Restored! Reloading...", false);
+    setTimeout(function() { location.reload(); }, 700);
+  } catch (e) { setKalaBackupMsg("Network error during restore.", true); }
+}
+var _origOpenKalaSettings = window.openKalaSettings;
+if (typeof _origOpenKalaSettings === "function") {
+  window.openKalaSettings = function() {
+    _origOpenKalaSettings.apply(this, arguments);
+    renderKalaAuthUI();
+  };
 }
 </script>
 </body>
