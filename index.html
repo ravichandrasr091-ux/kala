@@ -437,6 +437,18 @@
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   }
+  function safeImageSource(value) {
+    const source = String(value || "").trim();
+    if (/^https:\/\/[^\s"'<>]+$/i.test(source)) return source;
+    if (/^data:image\/(?:png|jpe?g|webp|gif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(source)) return source;
+    return "";
+  }
+  function renderImageOutput(message) {
+    const source = safeImageSource(message.imageUrl);
+    if (!source) return `<p class="text-sm text-slate-400">Image preview unavailable.</p>`;
+    const safeSource = escapeHtml(source);
+    return `<figure class="m-0 max-w-full space-y-2"><a href="${safeSource}" target="_blank" rel="noopener noreferrer" aria-label="Open generated image"><img src="${safeSource}" alt="Generated image" loading="lazy" decoding="async" class="max-h-[70vh] max-w-full rounded-xl border border-white/10 object-contain" /></a><figcaption class="flex gap-4 text-sm"><a href="${safeSource}" download="kala-generated-image" class="text-blue-200 hover:underline">Download</a><a href="${safeSource}" target="_blank" rel="noopener noreferrer" class="text-blue-200 hover:underline">Open image</a></figcaption></figure>`;
+  }
   function researchStepsCard(steps) {
     if (!Array.isArray(steps) || !steps.length) return "";
     return `<details class="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs text-slate-300">
@@ -560,10 +572,17 @@
         throw new Error(detail);
       }
 
-      let reply = "", badge = data.model || model, researchSteps = [], mediaOutput = false;
+      let reply = "", badge = data.model || model, researchSteps = [], mediaOutput = false, imageUrl = "";
       if (isResearch) {
         reply = data.answer || "No research response.";
         researchSteps = data.steps || [];
+      } else if (effectiveMode === "image") {
+        imageUrl = data.image_data_uri || data.image_url || "";
+        if (typeof imageUrl !== "string" || !safeImageSource(imageUrl)) {
+          throw new Error("Image generation returned no usable image.");
+        }
+        reply = "Generated image";
+        mediaOutput = true;
       } else if (isMedia) {
         const output = data.data ?? data.job ?? data;
         reply = typeof output === "string" ? output : JSON.stringify(output, null, 2);
@@ -572,7 +591,7 @@
         reply = data.choices?.[0]?.message?.content || "No response.";
       }
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
-      chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed, steps: researchSteps, mediaOutput });
+      chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed, steps: researchSteps, mediaOutput, imageUrl });
     } catch (e) {
       chat.messages.push({ role: "assistant", content: `> ${e.message}`, model, mode: effectiveMode, elapsed: "0s" });
     } finally {
@@ -624,7 +643,7 @@
     }
     chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
       ? `<div class="flex justify-end"><div class="user-bubble max-w-[92%] md:max-w-[75%] rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${m.content}</div></div>`
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2">${m.mode === "research" ? researchStepsCard(m.steps) : ""}<div class="prose-ai">${m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : marked.parse(m.content || "")}</div><div class="message-actions flex items-center gap-1 text-xs text-slate-500"><button aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><span class="ml-2">${m.mode === "research" ? "Deep Research · " : ""}${m.mode === "image" ? "Image · " : ""}${m.mode === "video" ? "Video · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
+      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2">${m.mode === "research" ? researchStepsCard(m.steps) : ""}<div class="prose-ai">${m.mode === "image" ? renderImageOutput(m) : m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : marked.parse(m.content || "")}</div><div class="message-actions flex items-center gap-1 text-xs text-slate-500"><button aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><span class="ml-2">${m.mode === "research" ? "Deep Research · " : ""}${m.mode === "image" ? "Image · " : ""}${m.mode === "video" ? "Video · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
     ).join("");
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
