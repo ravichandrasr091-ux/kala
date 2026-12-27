@@ -1411,6 +1411,58 @@ if (typeof _origOpenKalaSettings === "function") {
   window.addEventListener("DOMContentLoaded", updateTopSignOut);
 })();
 </script>
+<div id="kalaStopPill" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 hidden">
+  <button type="button" onclick="window.stopKalaGeneration()"
+    class="flex items-center gap-2 rounded-full border border-white/15 bg-[#181920]/95 px-4 py-2 text-xs font-medium text-white shadow-xl backdrop-blur hover:bg-rose-500/20 hover:border-rose-400/40 transition">
+    <span class="inline-block h-2.5 w-2.5 rounded-[2px] bg-rose-400"></span>
+    <span>Stop generating</span>
+  </button>
+</div>
+<script>
+(function() {
+  var activeController = null;
+  var pendingCount = 0;
+
+  function setBusy(busy) {
+    var pill = document.getElementById("kalaStopPill");
+    if (!pill) return;
+    pill.classList.toggle("hidden", !busy);
+  }
+
+  window.stopKalaGeneration = function() {
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+    pendingCount = 0;
+    setBusy(false);
+  };
+
+  var _prevFetch = window.fetch;
+  window.fetch = function(input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    var isKalaRun = url.indexOf("/v1/chat/completions") >= 0 || url.indexOf("/v1/research") >= 0;
+    if (!isKalaRun) return _prevFetch.apply(this, arguments);
+
+    var opts = Object.assign({}, init || {});
+    if (!opts.signal) {
+      activeController = new AbortController();
+      opts.signal = activeController.signal;
+    }
+
+    pendingCount++;
+    setBusy(true);
+
+    return _prevFetch.call(this, input, opts).finally(function() {
+      pendingCount = Math.max(0, pendingCount - 1);
+      if (pendingCount === 0) {
+        activeController = null;
+        setBusy(false);
+      }
+    });
+  };
+})();
+</script><!-- /kala-stop -->
 </body>
 </html>
 
