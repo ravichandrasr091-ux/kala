@@ -1112,7 +1112,7 @@ function exportKalaChats() {
 }
 </script>
 <script>
-const KALA_GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+const KALA_GOOGLE_CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
 const KALA_AUTH_KEY = "kala_google_auth_v1";
 const KALA_BACKUP_URL = "https://kala-ai.ravichandrasr091.workers.dev/v1/backup";
 
@@ -1253,7 +1253,7 @@ if (typeof _origOpenKalaSettings === "function") {
 
 <script>
 (function() {
-  var CLIENT_ID = "PASTE_REAL_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com";
+  var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
   var LOCAL_KEY = "kala_google_auth_v1";
   var SESSION_KEY = "kala_google_auth_session_v1";
   var mode = "login";
@@ -1380,6 +1380,35 @@ if (typeof _origOpenKalaSettings === "function") {
       window.setKalaAuthMode("login");
     }
   });
+})();
+</script>
+<script>
+(function() {
+  function updateTopSignOut() {
+    var outBtn = document.getElementById("kalaTopSignOutBtn");
+    var authBtn = document.getElementById("kalaTopAuthBtn");
+    var auth = typeof window.getKalaAuth === "function" ? window.getKalaAuth() : null;
+    if (outBtn) {
+      if (auth && (auth.token || auth.email)) outBtn.classList.remove("hidden");
+      else outBtn.classList.add("hidden");
+    }
+    if (authBtn) {
+      if (auth && auth.email) {
+        authBtn.textContent = auth.email.split("@")[0];
+      } else {
+        authBtn.textContent = "Log in";
+      }
+    }
+  }
+  var origSignOut = window.signOutKalaGoogle;
+  window.signOutKalaGoogle = function() {
+    if (typeof origSignOut === "function") origSignOut();
+    localStorage.removeItem("kala_google_auth_v1");
+    sessionStorage.removeItem("kala_google_auth_session_v1");
+    updateTopSignOut();
+  };
+  setInterval(updateTopSignOut, 500);
+  window.addEventListener("DOMContentLoaded", updateTopSignOut);
 })();
 </script>
 </body>
