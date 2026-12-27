@@ -346,7 +346,7 @@
               <button type="button" role="menuitem" onclick="openAttachmentPicker('image')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="m4 17 5-5 3.5 3.5L16 12l4 4"/></svg><span>Upload image</span></button>
               <button type="button" role="menuitem" onclick="openAttachmentPicker('file')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 3v7h7M8 14h8m-8 4h8"/></svg><span>Upload file</span></button>
             </div>
-            <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" onchange="handleFiles(this.files)" />
+            <input id="imageInput" type="file" accept="image/*" multiple class="hidden" onchange="handleFiles(this.files)" />
             <input id="fileInput" type="file" accept=".txt,.md,.markdown,.csv,.json,.js,.mjs,.cjs,.ts,.tsx,.jsx,.css,.html,.htm,.xml,.yaml,.yml,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.sql,.sh,.ps1,.log,.svg,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf" multiple class="hidden" onchange="handleFiles(this.files)" />
           </div>
           <button id="voiceButton" onclick="toggleVoiceInput()" aria-label="Start voice input" title="Voice input" class="min-w-[44px] min-h-[44px] rounded-full text-slate-300 hover:text-white hover:bg-white/5 flex items-center justify-center shrink-0">
@@ -607,9 +607,6 @@
       return `<li class="flex items-center gap-2 text-xs py-1"><span class="shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${badgeCls}">${badge}</span>${linkHtml}</li>`;
     }).join("");
     return `<details class="mt-2.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2"><summary class="cursor-pointer list-none text-xs text-zinc-400 hover:text-zinc-200 select-none">Sources (${sources.length})</summary><ul class="mt-2 space-y-0.5 border-t border-white/[0.06] pt-2">${items}</ul></details>`;
-  }).filter(Boolean);
-    if (!items.length) return "";
-    return `<section class="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3"><h3 class="mb-2 text-xs font-medium text-slate-300">Sources</h3><ol class="space-y-2 text-xs">${items.join("")}</ol></section>`;
   }
   function setComposerNotice(message) {
     state.attachmentError = message;
@@ -753,6 +750,9 @@
         element.onerror = () => reject(new Error("Image could not be decoded."));
         element.src = objectUrl;
       });
+      if (image.naturalWidth * image.naturalHeight > 40000000) {
+        throw new Error("Image dimensions are too large for safe preview.");
+      }
       const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -778,7 +778,7 @@
     for (const file of Array.from(fileList || [])) {
       const extension = file.name.split(".").pop().toLowerCase();
       try {
-        if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+        if (file.type.startsWith("image/") && file.type !== "image/svg+xml") {
           if (file.size > 20 * 1024 * 1024) {
             notices.push(`${file.name}: images over 20 MB are not attached.`);
             continue;
@@ -818,7 +818,7 @@
       const preview = attachment.kind === "image"
         ? `<img src="${escapeHtml(attachment.dataUrl)}" alt="" />`
         : `<span class="grid h-[26px] w-[26px] place-items-center rounded-md bg-white/10 text-[8px] uppercase text-slate-300">File</span>`;
-      return `<span class="attachment-chip inline-flex items-center gap-2 rounded-xl bg-white/[0.08] py-1 pl-1 pr-1.5 text-xs text-slate-200">${preview}<span class="truncate">${escapeHtml(attachment.name)}</span><button type="button" class="min-h-[44px] min-w-[44px] rounded-full hover:bg-white/10" aria-label="Remove ${escapeHtml(attachment.name)}" onclick="removeAttachment(${i})">×</button></span>`;
+      return `<span class="attachment-chip inline-flex items-center gap-2 rounded-xl bg-white/[0.08] py-1 pl-1 pr-1.5 text-xs text-slate-200">${preview}<span class="min-w-0 truncate">${escapeHtml(attachment.name)}</span><button type="button" class="min-h-[44px] min-w-[44px] rounded-full hover:bg-white/10" aria-label="Remove ${escapeHtml(attachment.name)}" onclick="removeAttachment(${i})">×</button></span>`;
     }).join("");
     attachmentStatus.textContent = state.attachmentError;
     attachmentStatus.classList.toggle("hidden", !state.attachmentError);
