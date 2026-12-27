@@ -456,6 +456,32 @@
       <ol class="mt-3 space-y-2 pl-5 list-decimal">${steps.map(step => `<li>${escapeHtml(step.label || step.title || "Research step")} <span class="text-slate-500">· ${escapeHtml(step.status || "done")}</span></li>`).join("")}</ol>
     </details>`;
   }
+  function safeResearchUrl(value) {
+    try {
+      const url = new URL(String(value || "").trim());
+      return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    } catch {
+      return "";
+    }
+  }
+  function renderResearchAnswer(answer, sources) {
+    const markdown = String(answer || "").replace(/\[(\d+)\]/g, (citation, number) => {
+      const href = safeResearchUrl(sources?.[Number(number) - 1]?.url);
+      return href ? `[${number}](${href.replace(/[()]/g, char => encodeURIComponent(char))})` : citation;
+    });
+    return marked.parse(markdown);
+  }
+  function researchSourcesList(sources) {
+    if (!Array.isArray(sources) || !sources.length) return "";
+    const items = sources.map(source => {
+      const href = safeResearchUrl(source?.url);
+      if (!href) return "";
+      const label = source.source_type === "social" ? "Social" : "Web";
+      return `<li class="flex items-start gap-2"><span class="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] text-slate-400">${label}</span><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="min-w-0 break-words text-blue-200 hover:underline">${escapeHtml(source.title || href)}</a></li>`;
+    }).filter(Boolean);
+    if (!items.length) return "";
+    return `<section class="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3"><h3 class="mb-2 text-xs font-medium text-slate-300">Sources</h3><ol class="space-y-2 text-xs">${items.join("")}</ol></section>`;
+  }
   function newChat() {
     closeRail();
     const id = Date.now().toString();
@@ -575,7 +601,7 @@
         throw new Error(`${detail} (HTTP ${response.status}${code})`);
       }
 
-      let reply = "", badge = data.model || model, researchSteps = [], mediaOutput = false, imageUrl = "";
+      let reply = "", badge = data.model || model, researchSteps = [], researchSources = [], mediaOutput = false, imageUrl = "";
       if (data.image_url || data.image_data_uri) {
         imageUrl = data.image_data_uri || data.image_url;
         if (typeof imageUrl !== "string" || !safeImageSource(imageUrl)) {
@@ -587,6 +613,7 @@
       } else if (isResearch) {
         reply = data.answer || "No research response.";
         researchSteps = data.steps || [];
+        researchSources = Array.isArray(data.sources) ? data.sources : [];
       } else if (effectiveMode === "image") {
         imageUrl = data.image_data_uri || data.image_url || "";
         if (typeof imageUrl !== "string" || !safeImageSource(imageUrl)) {
@@ -602,7 +629,7 @@
         reply = data.choices?.[0]?.message?.content || "No response.";
       }
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
-      chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed, steps: researchSteps, mediaOutput, imageUrl });
+      chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed, steps: researchSteps, sources: researchSources, mediaOutput, imageUrl });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
@@ -656,7 +683,7 @@
     }
     chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
       ? `<div class="flex justify-end"><div class="user-bubble max-w-[92%] md:max-w-[75%] rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${m.content}</div></div>`
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2">${m.mode === "research" ? researchStepsCard(m.steps) : ""}<div class="prose-ai">${m.imageUrl ? renderImageOutput(m) : m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : marked.parse(m.content || "")}</div><div class="message-actions flex items-center gap-1 text-xs text-slate-500"><button aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><span class="ml-2">${m.imageUrl ? "Image · " : m.mode === "research" ? "Deep Research · " : m.mode === "video" ? "Video · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
+      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2">${m.mode === "research" ? researchStepsCard(m.steps) : ""}<div class="prose-ai">${m.imageUrl ? renderImageOutput(m) : m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : m.mode === "research" ? renderResearchAnswer(m.content, m.sources) : marked.parse(m.content || "")}</div>${m.mode === "research" ? researchSourcesList(m.sources) : ""}<div class="message-actions flex items-center gap-1 text-xs text-slate-500"><button aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><span class="ml-2">${m.imageUrl ? "Image · " : m.mode === "research" ? "Deep Research · " : m.mode === "video" ? "Video · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
     ).join("");
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
