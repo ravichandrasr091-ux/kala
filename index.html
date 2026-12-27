@@ -566,10 +566,13 @@
       const data = await response.json().catch(() => ({}));
       updateQuota(data);
       if (!response.ok) {
-        const detail = response.status >= 500 || response.status === 401 || response.status === 403
-          ? "Kala couldn't complete the request. Please try again later."
-          : data.detail || `Request failed (${response.status}).`;
-        throw new Error(detail);
+        const detail = typeof data.detail === "string" && data.detail.trim()
+          ? data.detail.trim()
+          : "Request failed.";
+        const code = typeof data.code === "string" && data.code.trim()
+          ? `; ${data.code.trim()}`
+          : "";
+        throw new Error(`${detail} (HTTP ${response.status}${code})`);
       }
 
       let reply = "", badge = data.model || model, researchSteps = [], mediaOutput = false, imageUrl = "";
@@ -593,7 +596,9 @@
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
       chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed, steps: researchSteps, mediaOutput, imageUrl });
     } catch (e) {
-      chat.messages.push({ role: "assistant", content: `> ${e.message}`, model, mode: effectiveMode, elapsed: "0s" });
+      const detail = e instanceof Error ? e.message : String(e);
+      const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
+      chat.messages.push({ role: "assistant", content: `> ${detail}`, model, mode: effectiveMode, elapsed });
     } finally {
       state.loading = false; saveState(); renderQuota(); render();
     }
