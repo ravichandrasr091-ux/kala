@@ -155,6 +155,55 @@
     .message-actions button:hover { background:rgba(255,255,255,.06); color:#e3e3e3; }
     .message-actions svg { width:17px; height:17px; }
     #composerBar textarea { font-size:16px; }
+    .attachment-menu {
+      position:absolute;
+      bottom:calc(100% + 10px);
+      left:0;
+      z-index:30;
+      width:min(240px,calc(100vw - 32px));
+      padding:6px;
+      border:1px solid var(--line);
+      border-radius:16px;
+      background:#202123;
+      box-shadow:0 16px 40px rgba(0,0,0,.4);
+    }
+    .attachment-menu button {
+      display:flex;
+      width:100%;
+      align-items:center;
+      gap:10px;
+      padding:8px 10px;
+      border-radius:11px;
+      color:#e3e3e3;
+      text-align:left;
+    }
+    .attachment-menu button:hover { background:rgba(255,255,255,.07); }
+    .attachment-menu svg { width:18px; height:18px; color:var(--accent); }
+    .mic-active { color:#fca5a5 !important; background:rgba(248,113,113,.12) !important; }
+    .attachment-chip { max-width:min(100%,260px); }
+    .attachment-chip img { width:26px; height:26px; border-radius:7px; object-fit:cover; }
+    .artifact-backdrop { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.62); backdrop-filter:blur(4px); }
+    .artifact-drawer {
+      position:fixed;
+      inset-block:0;
+      right:0;
+      z-index:60;
+      display:flex;
+      width:min(760px,92vw);
+      height:100dvh;
+      flex-direction:column;
+      border-left:1px solid var(--line);
+      background:#18191a;
+      box-shadow:-18px 0 56px rgba(0,0,0,.4);
+      transform:translateX(102%);
+      transition:transform .24s ease;
+    }
+    .artifact-drawer.open { transform:translateX(0); }
+    .artifact-header { display:flex; min-height:58px; align-items:center; justify-content:space-between; gap:12px; padding:8px 16px; border-bottom:1px solid var(--line); }
+    .artifact-frame { width:100%; min-height:0; flex:1; border:0; background:#fff; }
+    .code-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:-5px -5px 10px; }
+    .code-actions button { min-height:44px; border:1px solid rgba(255,255,255,.1); border-radius:9px; padding:4px 10px; color:#cbd5e1; font-size:11px; }
+    .code-actions button:hover { border-color:rgba(168,199,250,.4); color:#fff; }
 
     @media (max-width:767px) {
       body { padding-top:env(safe-area-inset-top); }
@@ -221,6 +270,9 @@
       #composerBar > div { max-width:none; }
       #composerBar label, #composerBar button { min-width:44px; min-height:44px; }
       #composerBar label { display:flex; align-items:center; justify-content:center; }
+      .artifact-drawer { width:100vw; }
+      .artifact-header { padding-inline:12px; }
+      .code-actions button { min-height:44px; }
       .welcome-state { padding:24px 12px; }
       .welcome-copy { font-size:13px; }
       .suggestion-grid { grid-template-columns:1fr; gap:8px; margin-top:20px; }
@@ -286,12 +338,20 @@
     <div id="composerBar" class="px-6 pb-6 pt-2">
       <div class="max-w-3xl mx-auto">
         <div id="attachmentChips" class="flex flex-wrap gap-2 mb-2"></div>
-        <div id="attachmentStatus" class="mb-2 hidden text-xs text-rose-300" role="status"></div>
+        <div id="attachmentStatus" class="mb-2 hidden text-xs text-slate-400" role="status" aria-live="polite"></div>
         <div class="composer rounded-[28px] px-3.5 py-2.5 flex items-end gap-2">
-          <label aria-label="Attach files" title="Attach files" class="min-w-[44px] min-h-[44px] cursor-pointer flex items-center justify-center text-slate-300 hover:text-white rounded-full hover:bg-white/5">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
-            <input id="fileInput" type="file" multiple class="hidden" onchange="handleFiles(this.files)" />
-          </label>
+          <div id="attachMenuWrap" class="relative shrink-0">
+            <button id="attachMenuButton" onclick="toggleAttachmentMenu()" aria-label="Add attachments" aria-haspopup="menu" aria-expanded="false" title="Add attachments" class="min-w-[44px] min-h-[44px] rounded-full text-slate-300 hover:text-white hover:bg-white/5 text-2xl">+</button>
+            <div id="attachmentMenu" class="attachment-menu hidden" role="menu">
+              <button type="button" role="menuitem" onclick="openAttachmentPicker('image')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="m4 17 5-5 3.5 3.5L16 12l4 4"/></svg><span>Upload image</span></button>
+              <button type="button" role="menuitem" onclick="openAttachmentPicker('file')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 3v7h7M8 14h8m-8 4h8"/></svg><span>Upload file</span></button>
+            </div>
+            <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" onchange="handleFiles(this.files)" />
+            <input id="fileInput" type="file" accept=".txt,.md,.markdown,.csv,.json,.js,.mjs,.cjs,.ts,.tsx,.jsx,.css,.html,.htm,.xml,.yaml,.yml,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.sql,.sh,.ps1,.log,.svg,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf" multiple class="hidden" onchange="handleFiles(this.files)" />
+          </div>
+          <button id="voiceButton" onclick="toggleVoiceInput()" aria-label="Start voice input" title="Voice input" class="min-w-[44px] min-h-[44px] rounded-full text-slate-300 hover:text-white hover:bg-white/5 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></svg>
+          </button>
           <textarea id="promptInput" rows="1" placeholder="Ask Kala anything" aria-label="Message Kala" class="flex-1 min-w-0 bg-transparent text-[15px] text-slate-100 placeholder-slate-500 resize-none focus:outline-none py-2 max-h-44"></textarea>
           <button onclick="sendMessage()" aria-label="Send message" title="Send message" class="composer-send rounded-full bg-[#a8c7fa] text-[#131314] hover:bg-[#c4d9ff] flex items-center justify-center text-base font-semibold shrink-0">↑</button>
         </div>
@@ -299,8 +359,19 @@
     </div>
   </div>
 
+  <button id="artifactBackdrop" class="artifact-backdrop hidden" aria-label="Close code preview" onclick="closeArtifact()"></button>
+  <aside id="artifactDrawer" class="artifact-drawer" aria-label="Code artifact preview" aria-hidden="true" inert>
+    <header class="artifact-header">
+      <div><h2 class="text-sm font-medium text-white">Code preview</h2><p id="artifactLabel" class="mt-1 text-[11px] text-slate-400">Sandboxed artifact</p></div>
+      <button onclick="closeArtifact()" aria-label="Close code preview" class="min-w-[44px] min-h-[44px] rounded-full text-slate-300 hover:bg-white/10">×</button>
+    </header>
+    <iframe id="artifactFrame" class="artifact-frame" title="Sandboxed code artifact preview" sandbox="allow-scripts"></iframe>
+  </aside>
+
 <script>
   const defaultApiBase = "https://kala-ai.ravichandrasr091.workers.dev";
+  const MAX_IMAGE_ATTACHMENTS = 4;
+  const MAX_TEXT_FILE_CHARS = 20000;
   localStorage.removeItem("kala_settings_v6");
   let state = {
     chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
@@ -308,6 +379,9 @@
     attachments: [],
     attachmentError: "",
     loading: false,
+    recognition: null,
+    speakingMessageIndex: null,
+    speakingButton: null,
     quota: { used: 0, limit: 1000 },
   };
   for (const chat of state.chats) {
@@ -321,6 +395,19 @@
     localStorage.setItem("kala_quota_v6", JSON.stringify(state.quota));
   }
   function currentChat() { return state.chats.find(c => c.id === state.activeId); }
+  function toggleAttachmentMenu() {
+    const menu = document.getElementById("attachmentMenu");
+    const isOpen = menu.classList.toggle("hidden") === false;
+    document.getElementById("attachMenuButton").setAttribute("aria-expanded", String(isOpen));
+  }
+  function closeAttachmentMenu() {
+    document.getElementById("attachmentMenu").classList.add("hidden");
+    document.getElementById("attachMenuButton").setAttribute("aria-expanded", "false");
+  }
+  function openAttachmentPicker(kind) {
+    closeAttachmentMenu();
+    document.getElementById(kind === "image" ? "imageInput" : "fileInput").click();
+  }
   function toggleRail() {
     const rail = document.getElementById("rail");
     const openRailBtn = document.getElementById("openRailBtn");
@@ -371,16 +458,26 @@
     }
   }
   function toWorkerMessages(chat) {
-    return chat.messages.map((message) => {
+    const imagesByMessage = new Map();
+    let remainingImages = MAX_IMAGE_ATTACHMENTS;
+    for (let index = chat.messages.length - 1; index >= 0 && remainingImages > 0; index -= 1) {
+      const message = chat.messages[index];
+      if (message.role !== "user" || !message.images?.length) continue;
+      const images = message.images.slice(-remainingImages);
+      imagesByMessage.set(index, images);
+      remainingImages -= images.length;
+    }
+    return chat.messages.map((message, index) => {
       const text = message.rawPrompt || message.content || "";
-      if (message.role !== "user" || !message.images?.length) {
+      const images = imagesByMessage.get(index) || [];
+      if (message.role !== "user" || !images.length) {
         return { role: message.role, content: text };
       }
       return {
         role: message.role,
         content: [
           ...(text ? [{ type: "text", text }] : []),
-          ...message.images.map((image) => ({
+          ...images.map((image) => ({
             type: "image_url",
             image_url: { url: image.startsWith("data:") ? image : `data:image/png;base64,${image}` },
           })),
@@ -403,6 +500,81 @@
     const safeSource = escapeHtml(source);
     return `<figure class="m-0 max-w-full space-y-2"><a href="${safeSource}" target="_blank" rel="noopener noreferrer" aria-label="Open generated image"><img src="${safeSource}" alt="Generated image" loading="lazy" decoding="async" class="max-h-[70vh] max-w-full rounded-xl border border-white/10 object-contain" /></a><figcaption class="flex gap-4 text-sm"><a href="${safeSource}" download="kala-generated-image" class="text-blue-200 hover:underline">Download</a><a href="${safeSource}" target="_blank" rel="noopener noreferrer" class="text-blue-200 hover:underline">Open image</a></figcaption></figure>`;
   }
+  function codeLanguage(code) {
+    const languageClass = Array.from(code?.classList || []).find(name => name.startsWith("language-"));
+    let language = languageClass ? languageClass.slice(9).toLowerCase() : "";
+    if (["js", "mjs", "cjs"].includes(language)) language = "javascript";
+    if (!language && /^\s*<svg\b/i.test(code?.textContent || "")) language = "svg";
+    if (!language && /^\s*(?:<!doctype html|<html\b|<body\b)/i.test(code?.textContent || "")) language = "html";
+    return language;
+  }
+  function downloadArtifact(source, language) {
+    const extensions = { javascript: "js", typescript: "ts", markdown: "md", python: "py" };
+    const extension = extensions[language] || (/^[a-z0-9]+$/.test(language) ? language : "txt");
+    const mimeTypes = { html: "text/html", css: "text/css", javascript: "text/javascript", svg: "image/svg+xml", json: "application/json" };
+    const url = URL.createObjectURL(new Blob([source], { type: mimeTypes[language] || "text/plain" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kala-artifact-${Date.now()}.${extension}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function artifactDocument(source, language) {
+    const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`;
+    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style></head><body>${content}</body></html>`;
+    if (language === "svg") {
+      const sourceUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
+      return shell(`<img alt="SVG artifact preview" style="display:block;max-width:100%;max-height:calc(100vh - 48px);margin:auto" src="${escapeHtml(sourceUrl)}">`);
+    }
+    if (language === "html") return shell(source);
+    if (language === "css") {
+      const safeCss = source.replace(/<\/style/gi, "<\\/style");
+      return shell(`<style>${safeCss}</style><main class="artifact-sample"><article class="card"><h1>Live style preview</h1><p>Your CSS is applied to this sample content.</p><button>Sample button</button></article></main>`);
+    }
+    const safeScript = source.replace(/<\/script/gi, "<\\/script");
+    return shell(`<main id="artifact-output"><h1>JavaScript preview</h1><p>Output from the code will appear here.</p></main><script>${safeScript}<\/script>`);
+  }
+  function openArtifact(source, language) {
+    const drawer = document.getElementById("artifactDrawer");
+    document.getElementById("artifactLabel").textContent = `${language.toUpperCase()} · sandboxed preview`;
+    document.getElementById("artifactFrame").srcdoc = artifactDocument(source, language);
+    drawer.inert = false;
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+    document.getElementById("artifactBackdrop").classList.remove("hidden");
+  }
+  function closeArtifact() {
+    document.getElementById("artifactDrawer").classList.remove("open");
+    document.getElementById("artifactDrawer").setAttribute("aria-hidden", "true");
+    document.getElementById("artifactDrawer").inert = true;
+    document.getElementById("artifactFrame").srcdoc = "";
+    document.getElementById("artifactBackdrop").classList.add("hidden");
+  }
+  function addCodeActions() {
+    for (const pre of chatContainer.querySelectorAll(".prose-ai pre")) {
+      const code = pre.querySelector("code");
+      if (!code) continue;
+      const language = codeLanguage(code);
+      const source = code.textContent || "";
+      const actions = document.createElement("div");
+      actions.className = "code-actions";
+      const download = document.createElement("button");
+      download.type = "button";
+      download.textContent = "Download";
+      download.setAttribute("aria-label", "Download code artifact");
+      download.addEventListener("click", () => downloadArtifact(source, language));
+      actions.append(download);
+      if (["html", "css", "javascript", "svg"].includes(language)) {
+        const preview = document.createElement("button");
+        preview.type = "button";
+        preview.textContent = "Preview";
+        preview.setAttribute("aria-label", `Preview ${language} artifact`);
+        preview.addEventListener("click", () => openArtifact(source, language));
+        actions.append(preview);
+      }
+      pre.insertBefore(actions, pre.firstChild);
+    }
+  }
   function safeResearchUrl(value) {
     try {
       const url = new URL(String(value || "").trim());
@@ -412,6 +584,7 @@
     }
   }
   function renderResearchAnswer(answer, sources) {
+      answer = String(answer || "").replace(/\s+\d+(?=[.!?]?\s*$)/g, "");
     const numberedCitations = String(answer || "").replace(/【(\d+)(?:†[^】]*)?】/g, "[$1]");
     const markdown = numberedCitations.replace(/\[(\d+)\]/g, (citation, number) => {
       const href = safeResearchUrl(sources?.[Number(number) - 1]?.url);
@@ -421,14 +594,132 @@
   }
   function researchSourcesList(sources) {
     if (!Array.isArray(sources) || !sources.length) return "";
-    const items = sources.map(source => {
+    const items = sources.map((source, idx) => {
       const href = safeResearchUrl(source?.url);
-      if (!href) return "";
-      const label = source.source_type === "social" ? "Social" : "Web";
-      return `<li class="flex items-start gap-2"><span class="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] text-slate-400">${label}</span><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="min-w-0 break-words text-blue-200 hover:underline">${escapeHtml(source.title || href)}</a></li>`;
-    }).filter(Boolean);
+      const label = escapeHtml(source?.title || href || `Source ${idx + 1}`);
+      const badge = source?.source_type === "social" ? "Social" : "Web";
+      const badgeCls = source?.source_type === "social"
+        ? "bg-sky-500/15 text-sky-300 border-sky-400/20"
+        : "bg-white/[0.06] text-zinc-300 border-white/[0.08]";
+      const linkHtml = href
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-zinc-200 hover:text-white underline-offset-2 hover:underline truncate">${label}</a>`
+        : `<span class="text-zinc-300 truncate">${label}</span>`;
+      return `<li class="flex items-center gap-2 text-xs py-1"><span class="shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${badgeCls}">${badge}</span>${linkHtml}</li>`;
+    }).join("");
+    return `<details class="mt-2.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2"><summary class="cursor-pointer list-none text-xs text-zinc-400 hover:text-zinc-200 select-none">Sources (${sources.length})</summary><ul class="mt-2 space-y-0.5 border-t border-white/[0.06] pt-2">${items}</ul></details>`;
+  }).filter(Boolean);
     if (!items.length) return "";
     return `<section class="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3"><h3 class="mb-2 text-xs font-medium text-slate-300">Sources</h3><ol class="space-y-2 text-xs">${items.join("")}</ol></section>`;
+  }
+  function setComposerNotice(message) {
+    state.attachmentError = message;
+    renderAttachments();
+  }
+  function toggleVoiceInput() {
+    const button = document.getElementById("voiceButton");
+    if (state.recognition) {
+      state.recognition.stop();
+      return;
+    }
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setComposerNotice("Voice input is not supported in this browser. You can type your message instead.");
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onstart = () => {
+      state.attachmentError = "";
+      renderAttachments();
+      button.classList.add("mic-active");
+      button.setAttribute("aria-label", "Stop voice input");
+      button.setAttribute("aria-pressed", "true");
+    };
+    recognition.onresult = event => {
+      const transcript = Array.from(event.results).map(result => result[0]?.transcript || "").join(" ").trim();
+      if (!transcript) return;
+      promptInput.value = `${promptInput.value}${promptInput.value && !/\s$/.test(promptInput.value) ? " " : ""}${transcript}`;
+      promptInput.dispatchEvent(new Event("input", { bubbles: true }));
+      promptInput.focus();
+    };
+    recognition.onerror = event => {
+      const message = event.error === "not-allowed" || event.error === "service-not-allowed"
+        ? "Microphone permission was denied. Allow microphone access or type your message."
+        : event.error === "no-speech"
+          ? "No speech was detected. Try again or type your message."
+          : `Voice input failed (${event.error || "unknown error"}). You can type your message instead.`;
+      setComposerNotice(message);
+    };
+    recognition.onend = () => {
+      if (state.recognition === recognition) state.recognition = null;
+      button.classList.remove("mic-active");
+      button.setAttribute("aria-label", "Start voice input");
+      button.setAttribute("aria-pressed", "false");
+    };
+    state.recognition = recognition;
+    try {
+      recognition.start();
+    } catch (error) {
+      state.recognition = null;
+      button.classList.remove("mic-active");
+      setComposerNotice(`Could not start voice input: ${String(error.message || error)}`);
+    }
+  }
+  function toggleReadAloud(index, button) {
+    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+      setComposerNotice("Read aloud is not supported in this browser.");
+      return;
+    }
+    if (state.speakingMessageIndex === index) {
+      window.speechSynthesis.cancel();
+      state.speakingMessageIndex = null;
+      state.speakingButton = null;
+      button.textContent = "Read aloud";
+      button.setAttribute("aria-label", "Read aloud");
+      return;
+    }
+    if (state.speakingButton) {
+      state.speakingButton.textContent = "Read aloud";
+      state.speakingButton.setAttribute("aria-label", "Read aloud");
+    }
+    window.speechSynthesis.cancel();
+    state.speakingMessageIndex = null;
+    state.speakingButton = null;
+    const message = currentChat()?.messages[index];
+    const text = String(message?.content || "")
+      .replace(/```[\s\S]*?```/g, " code sample omitted. ")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/https?:\/\/\S+/g, " link ")
+      .replace(/[*_`>#]/g, "")
+      .trim();
+    if (!text) return;
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    state.speakingMessageIndex = index;
+    state.speakingButton = button;
+    button.textContent = "Stop";
+    button.setAttribute("aria-label", "Stop reading aloud");
+    const reset = () => {
+      if (state.speakingMessageIndex !== index) return;
+      state.speakingMessageIndex = null;
+      state.speakingButton = null;
+      button.textContent = "Read aloud";
+      button.setAttribute("aria-label", "Read aloud");
+    };
+    utterance.onend = reset;
+    utterance.onerror = event => {
+      reset();
+      if (!["canceled", "interrupted"].includes(event.error)) {
+        setComposerNotice(`Read aloud failed (${event.error || "unknown error"}).`);
+      }
+    };
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      reset();
+      setComposerNotice(`Could not start read aloud: ${String(error.message || error)}`);
+    }
   }
   function newChat() {
     closeRail();
@@ -443,37 +734,92 @@
     if (state.activeId === id) { state.activeId = state.chats[0]?.id || null; if (!state.activeId) return newChat(); }
     saveState(); render();
   }
-  async function handleFiles(fileList) {
-    state.attachmentError = "";
-    let activeFile = "selected file";
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("File could not be read."));
+      reader.onerror = () => reject(reader.error || new Error("File could not be read."));
+      reader.readAsDataURL(file);
+    });
+  }
+  async function compressImageFile(file) {
+    const objectUrl = URL.createObjectURL(file);
     try {
-      for (const file of fileList) {
-        activeFile = file.name;
-        if (file.type.startsWith("image/")) {
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => typeof reader.result === "string"
-              ? resolve(reader.result)
-              : reject(new Error("Image could not be read."));
-            reader.onerror = () => reject(reader.error || new Error("Image could not be read."));
-            reader.readAsDataURL(file);
-          });
-          state.attachments.push({ kind: "image", name: file.name, dataUrl });
-        } else {
-          state.attachments.push({ kind: "text", name: file.name, text: (await file.text()).slice(0, 12000) });
-        }
+      const image = await new Promise((resolve, reject) => {
+        const element = new Image();
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(new Error("Image could not be decoded."));
+        element.src = objectUrl;
+      });
+      const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Image compression is unavailable in this browser.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.82));
+      if (!blob) throw new Error("Image compression failed.");
+      if (blob.size > 600000) {
+        blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.62));
       }
-    } catch (error) {
-      state.attachmentError = `Could not read ${activeFile}: ${String(error.message || error)}`;
-      console.error("Could not read attachment.", error);
+      if (!blob || blob.size > 750000) throw new Error("Image is still too large after compression.");
+      return await fileToDataUrl(blob);
     } finally {
-      renderAttachments();
-      fileInput.value = "";
+      URL.revokeObjectURL(objectUrl);
     }
+  }
+  async function handleFiles(fileList) {
+    const notices = [];
+    let imageCount = state.attachments.filter(attachment => attachment.kind === "image").length;
+    const textExtensions = new Set(["txt", "md", "markdown", "csv", "json", "js", "mjs", "cjs", "ts", "tsx", "jsx", "css", "html", "htm", "xml", "yaml", "yml", "py", "java", "c", "cpp", "h", "cs", "go", "rs", "sql", "sh", "ps1", "log", "svg"]);
+    for (const file of Array.from(fileList || [])) {
+      const extension = file.name.split(".").pop().toLowerCase();
+      try {
+        if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+          if (file.size > 20 * 1024 * 1024) {
+            notices.push(`${file.name}: images over 20 MB are not attached.`);
+            continue;
+          }
+          if (imageCount >= MAX_IMAGE_ATTACHMENTS) {
+            notices.push(`Attach up to ${MAX_IMAGE_ATTACHMENTS} images per message.`);
+            continue;
+          }
+          state.attachments.push({ kind: "image", name: file.name, dataUrl: await compressImageFile(file) });
+          imageCount += 1;
+        } else if (file.type === "application/pdf" || extension === "pdf") {
+          notices.push(`${file.name}: PDF text extraction is not available yet. Copy its text or attach a text-based export.`);
+        } else if (textExtensions.has(extension) || file.type.startsWith("text/") || file.type === "application/json") {
+          if (file.size > 2 * 1024 * 1024) {
+            notices.push(`${file.name}: files over 2 MB are not attached.`);
+            continue;
+          }
+          const text = await file.text();
+          state.attachments.push({ kind: "text", name: file.name, text: text.slice(0, MAX_TEXT_FILE_CHARS) });
+          if (text.length > MAX_TEXT_FILE_CHARS) notices.push(`${file.name}: included the first ${MAX_TEXT_FILE_CHARS.toLocaleString()} characters.`);
+        } else {
+          notices.push(`${file.name}: unsupported file type.`);
+        }
+      } catch (error) {
+        notices.push(`${file.name}: ${String(error.message || error)}`);
+        console.error("Could not prepare attachment.", error);
+      }
+    }
+    state.attachmentError = notices.join(" ");
+    renderAttachments();
+    document.getElementById("imageInput").value = "";
+    document.getElementById("fileInput").value = "";
   }
   function removeAttachment(i) { state.attachments.splice(i, 1); renderAttachments(); }
   function renderAttachments() {
-    attachmentChips.innerHTML = state.attachments.map((a, i) => `<span class="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full bg-white/[0.08] text-slate-200">${escapeHtml(a.name)}<button aria-label="Remove ${escapeHtml(a.name)}" onclick="removeAttachment(${i})">×</button></span>`).join("");
+    attachmentChips.innerHTML = state.attachments.map((attachment, i) => {
+      const preview = attachment.kind === "image"
+        ? `<img src="${escapeHtml(attachment.dataUrl)}" alt="" />`
+        : `<span class="grid h-[26px] w-[26px] place-items-center rounded-md bg-white/10 text-[8px] uppercase text-slate-300">File</span>`;
+      return `<span class="attachment-chip inline-flex items-center gap-2 rounded-xl bg-white/[0.08] py-1 pl-1 pr-1.5 text-xs text-slate-200">${preview}<span class="truncate">${escapeHtml(attachment.name)}</span><button type="button" class="min-h-[44px] min-w-[44px] rounded-full hover:bg-white/10" aria-label="Remove ${escapeHtml(attachment.name)}" onclick="removeAttachment(${i})">×</button></span>`;
+    }).join("");
     attachmentStatus.textContent = state.attachmentError;
     attachmentStatus.classList.toggle("hidden", !state.attachmentError);
   }
@@ -488,7 +834,7 @@
     const images = [];
     for (const a of state.attachments) {
       if (a.kind === "image") images.push(a.dataUrl);
-      else if (a.text) parts.push(`\n\n${a.text}`);
+      else if (a.text) parts.push(`\n\n[Attached file: ${a.name}]\n${a.text}`);
     }
     if (!regenerate) {
       chat.messages.push({
@@ -496,6 +842,7 @@
         content: rawText || "[Attached files]",
         rawPrompt: parts.join("").trim(),
         images,
+        files: state.attachments.map(({ kind, name }) => ({ kind, name })),
       });
       if (chat.title === "New chat") chat.title = (rawText || "Session").slice(0, 34);
       state.attachments = [];
@@ -575,6 +922,19 @@
     sendMessage(userMessage.rawPrompt || userMessage.content, { regenerate: true });
   }
 
+  function renderUserMessage(message) {
+    const images = (message.images || []).map(image => {
+      const source = safeImageSource(image);
+      return source
+        ? `<img src="${escapeHtml(source)}" alt="Attached image" loading="lazy" class="max-h-56 max-w-full rounded-xl border border-white/10 object-contain" />`
+        : "";
+    }).filter(Boolean);
+    const files = (message.files || []).map(file =>
+      `<span class="rounded-full bg-black/20 px-2.5 py-1 text-[11px] text-slate-300">${escapeHtml(file.name)}</span>`
+    ).join("");
+    return `<div class="flex justify-end"><div class="user-bubble max-w-[92%] md:max-w-[75%] space-y-2 rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${escapeHtml(message.content || "")}${images.length ? `<div class="flex flex-wrap gap-2">${images.join("")}</div>` : ""}${files ? `<div class="flex flex-wrap gap-1.5">${files}</div>` : ""}</div></div>`;
+  }
+
   function render() {
     historyList.innerHTML = state.chats.map(c =>
       `<div onclick="state.activeId='${c.id}'; closeRail(); render();" class="group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${c.id === state.activeId ? 'bg-white/[0.10] text-white' : 'text-slate-400 hover:bg-white/5'}">
@@ -597,14 +957,24 @@
       return;
     }
     chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
-      ? `<div class="flex justify-end"><div class="user-bubble max-w-[92%] md:max-w-[75%] rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${m.content}</div></div>`
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${m.imageUrl ? renderImageOutput(m) : m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : Array.isArray(m.sources) ? renderResearchAnswer(m.content, m.sources) : marked.parse(m.content || "")}</div>${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex items-center gap-1 text-xs text-slate-500"><button aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
+      ? renderUserMessage(m)
+      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${m.imageUrl ? renderImageOutput(m) : m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : Array.isArray(m.sources) ? renderResearchAnswer(m.content, m.sources) : marked.parse(m.content || "")}</div>${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
     ).join("");
+    addCodeActions();
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
 
   promptInput.addEventListener("input", () => { promptInput.style.height = "auto"; promptInput.style.height = Math.min(promptInput.scrollHeight, 176) + "px"; });
   promptInput.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  document.addEventListener("click", event => {
+    if (!document.getElementById("attachMenuWrap").contains(event.target)) closeAttachmentMenu();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeAttachmentMenu();
+      closeArtifact();
+    }
+  });
 
   renderQuota(); refreshUsage();
   if (!state.chats.length) newChat(); else { state.activeId = state.chats[0].id; render(); }
