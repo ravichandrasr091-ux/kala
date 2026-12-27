@@ -9,11 +9,11 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
-    :root { --bg:#131314; --rail:#1e1f20; --pill:#282a2c; --line:rgba(255,255,255,0.08); --ink:#e3e3e3; }
+    :root { --bg:#131314; --rail:#1e1f20; --pill:#1e1f20; --line:#2f3136; --ink:#e3e3e3; --muted:#9aa0a6; --accent:#a8c7fa; }
     body { background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; }
     .rail { background:var(--rail); border-color:var(--line); }
     .line { border-color:var(--line); }
-    .composer { background:var(--pill); border:1px solid rgba(255,255,255,0.06); }
+    .composer { background:var(--pill); border:1px solid var(--line); }
     .prose-ai { font-size:0.98rem; line-height:1.76; color:var(--ink); }
     .prose-ai > :first-child { margin-top:0; }
     .prose-ai h1,.prose-ai h2,.prose-ai h3 { color:#fff; font-weight:600; margin:1.2rem 0 0.45rem; }
@@ -66,51 +66,15 @@
       filter:blur(12px);
       pointer-events:none;
     }
-    .welcome-logo {
-      display:block;
-      width:clamp(164px,22vw,220px);
-      height:auto;
-      margin:0 auto 4px;
-      filter:drop-shadow(0 14px 34px rgba(101,65,255,.28));
-      object-fit:contain;
-    }
-    .welcome-kicker {
-      display:inline-flex;
-      align-items:center;
-      gap:8px;
-      margin-top:2px;
-      color:#bdb2e9;
-      font-size:10px;
-      font-weight:600;
-      letter-spacing:.2em;
-      text-transform:uppercase;
-    }
-    .welcome-kicker::before {
-      width:6px;
-      height:6px;
-      border-radius:50%;
-      background:#a78bfa;
-      box-shadow:0 0 12px #8b5cf6;
-      content:"";
-    }
     .welcome-title {
-      margin:12px 0 0;
+      margin:0;
       color:#f8f7ff;
       font-size:clamp(1.65rem,4vw,2.25rem);
       font-weight:600;
       letter-spacing:-.04em;
       line-height:1.15;
     }
-    .welcome-copy { max-width:32rem; margin:12px 0 0; color:#a3a3b2; font-size:14px; line-height:1.7; }
-    .welcome-capabilities { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:22px; }
-    .welcome-capabilities span {
-      padding:7px 12px;
-      border:1px solid rgba(255,255,255,.08);
-      border-radius:999px;
-      background:rgba(255,255,255,.035);
-      color:#c8c5d4;
-      font-size:11px;
-    }
+    .welcome-copy { max-width:32rem; margin:12px 0 0; color:var(--muted); font-size:14px; line-height:1.7; }
     .assistant-avatar {
       display:grid;
       width:30px;
@@ -124,6 +88,55 @@
       background:linear-gradient(145deg,rgba(103,59,255,.24),rgba(42,183,255,.12));
     }
     .assistant-avatar img { width:100%; height:100%; padding:2px; object-fit:contain; }
+    .welcome-mark {
+      display:grid;
+      width:58px;
+      height:58px;
+      place-items:center;
+      margin-bottom:16px;
+      border:1px solid rgba(168,199,250,.2);
+      border-radius:20px;
+      background:linear-gradient(145deg,rgba(168,199,250,.12),rgba(176,143,255,.1));
+      box-shadow:0 12px 42px rgba(89,128,255,.16);
+    }
+    .welcome-mark img { width:44px; height:44px; object-fit:contain; }
+    .suggestion-grid { display:grid; width:min(100%,640px); grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:26px; }
+    .suggestion-chip {
+      display:flex;
+      min-height:58px;
+      align-items:center;
+      gap:12px;
+      padding:12px 14px;
+      border:1px solid var(--line);
+      border-radius:18px;
+      background:rgba(30,31,32,.78);
+      color:#d5d8dc;
+      font-size:13px;
+      text-align:left;
+      transition:background .16s ease,border-color .16s ease,transform .16s ease;
+    }
+    .suggestion-chip:hover { transform:translateY(-1px); border-color:rgba(168,199,250,.32); background:#24262a; }
+    .suggestion-chip svg { width:18px; height:18px; flex:none; color:var(--accent); }
+    .composer-model {
+      min-height:44px;
+      max-width:118px;
+      padding:0 10px;
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:999px;
+      background:#282a2c;
+      color:#dbe4f3;
+      font-size:12px;
+      outline:none;
+    }
+    .composer-send { min-width:44px; min-height:44px; }
+    .rail button, #mainHeader button, .mode-pills button, #composerBar button,
+    #composerBar label, .message-actions button, .suggestion-chip { min-height:44px; }
+    #modelSelect { min-height:44px; }
+    #historyList > div { min-height:44px; }
+    .message-actions button { display:grid; min-width:44px; place-items:center; border-radius:12px; }
+    .message-actions button:hover { background:rgba(255,255,255,.06); color:#e3e3e3; }
+    .message-actions svg { width:17px; height:17px; }
+    #composerBar textarea { font-size:16px; }
 
     @media (max-width:767px) {
       body { padding-top:env(safe-area-inset-top); }
@@ -170,6 +183,7 @@
         width:6.25rem;
         max-width:30vw;
         flex:0 0 auto;
+        min-height:44px;
         padding:6px 2px;
         font-size:12px;
       }
@@ -219,49 +233,10 @@
       #composerBar > div { max-width:none; }
       #composerBar label, #composerBar button { min-width:44px; min-height:44px; }
       #composerBar label { display:flex; align-items:center; justify-content:center; }
-      #composerBar textarea,
-      #menuModal input:not([type="file"]),
-      #menuModal textarea,
-      #menuModal select { font-size:16px !important; }
-      #rail button { min-height:44px; }
-      #menuModal { align-items:flex-end; padding:0; }
-      #menuModal > div {
-        width:100%;
-        max-width:none;
-        max-height:94dvh;
-        min-height:0;
-        border-radius:20px 20px 0 0;
-        flex-direction:column;
-        padding-bottom:env(safe-area-inset-bottom);
-      }
-      #menuModal > div > div:first-child {
-        width:auto;
-        flex:0 0 auto;
-        padding:10px 12px;
-        border-right:0;
-        border-bottom:1px solid var(--line);
-      }
-      #menuModal > div > div:first-child > div:first-child { display:flex; align-items:center; gap:8px; }
-      #secKeysBtn, #secEndpointsBtn { min-height:44px; padding-inline:8px; text-align:center; }
-      #menuModal > div > div:nth-child(2) { min-height:0; flex:1 1 auto; }
-      #menuModal > div > div:nth-child(2) > div:first-child { padding:12px 16px; }
-      #menuModal > div > div:nth-child(2) > div:nth-child(2) {
-        min-height:0;
-        padding:14px 16px;
-        overflow-y:auto;
-      }
-      #menuModal > div > div:nth-child(2) > div:last-child {
-        padding:10px 16px;
-        display:grid;
-        grid-template-columns:1fr 1fr;
-        gap:8px;
-      }
-      #menuModal button { min-height:44px; }
       .welcome-state { padding:24px 12px; }
-      .welcome-logo { width:176px; }
       .welcome-copy { font-size:13px; }
-      .welcome-capabilities { gap:6px; margin-top:18px; }
-      .welcome-capabilities span { padding:7px 10px; }
+      .suggestion-grid { grid-template-columns:1fr; gap:8px; margin-top:20px; }
+      .suggestion-chip { min-height:52px; }
     }
 
   </style>
@@ -283,23 +258,17 @@
       <button onclick="newChat()" class="w-full py-2.5 px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-sm text-slate-100 flex items-center justify-between transition">
         <span>New chat</span><span>+</span>
       </button>
-      <button onclick="openMenuSection('keys')" class="w-full py-2 px-3.5 rounded-lg hover:bg-white/5 text-xs text-slate-300 flex items-center justify-between transition">
-        <span>API Keys & Quota</span><span class="text-slate-500">→</span>
-      </button>
-      <button onclick="openMenuSection('endpoints')" class="w-full py-2 px-3.5 rounded-lg hover:bg-white/5 text-xs text-slate-300 flex items-center justify-between transition">
-        <span>Endpoints & Auth</span><span class="text-slate-500">→</span>
-      </button>
     </div>
 
     <div class="px-4 pt-3 pb-1.5 text-[11px] font-medium text-slate-500">Recent</div>
     <div id="historyList" class="flex-1 overflow-y-auto px-2 space-y-0.5 text-[13px]"></div>
 
     <div class="p-3 border-t line flex items-center justify-between text-xs">
-      <button onclick="openMenuSection('keys')" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 text-slate-200 truncate">
+      <div class="flex items-center gap-2 px-2 py-1.5 text-slate-200 truncate">
         <span id="quotaDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span id="quotaText">250/250 left</span>
-      </button>
-      <button onclick="refreshUsage()" class="text-[11px] text-slate-400 hover:text-white">Sync</button>
+        <span id="quotaText">1000/1000 today</span>
+      </div>
+      <button onclick="refreshUsage()" aria-label="Refresh daily quota" title="Refresh quota" class="min-w-[44px] min-h-[44px] text-[11px] text-slate-400 hover:text-white">Sync</button>
     </div>
   </aside>
   <button id="railBackdrop" class="hidden fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden" aria-label="Close navigation menu" onclick="closeRail()"></button>
@@ -309,12 +278,9 @@
     <header id="mainHeader" class="h-14 px-5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2">
         <button id="openRailBtn" onclick="toggleRail()" aria-label="Open navigation menu" aria-controls="rail" aria-expanded="false" class="hidden text-slate-400 hover:text-white text-sm px-2 py-1 rounded-md hover:bg-white/5">☰</button>
-        <select id="modelSelect" class="bg-transparent hover:bg-white/5 text-sm font-medium text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none">
+        <select id="modelSelect" onchange="syncModelSelect(this.value)" aria-label="Model" class="bg-transparent hover:bg-white/5 text-sm font-medium text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none">
           <option value="auto" class="bg-[#1e1f20]">Auto (Smart route)</option>
-          <option value="kala-api" class="bg-[#1e1f20]">Kala API (/v1)</option>
-          <option value="ollama:kala:latest" class="bg-[#1e1f20]">kala:latest</option>
-          <option value="ollama:qwen3-vl:2b" class="bg-[#1e1f20]">qwen3-vl:2b</option>
-          <option value="external" class="bg-[#1e1f20]">External API</option>
+          <option value="kala:latest" class="bg-[#1e1f20]">kala:latest</option>
         </select>
 
         <div class="mode-pills no-scrollbar inline-flex bg-white/[0.05] rounded-full p-0.5 text-xs">
@@ -327,195 +293,56 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300">250 / 250 today</span>
+        <span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300">1000 / 1000 today</span>
         <button onclick="clearCurrentChat()" class="text-xs px-3 py-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/5">Clear</button>
       </div>
     </header>
 
     <main id="chatScroll" class="flex-1 overflow-y-auto px-6 py-8">
-      <div id="chatContainer" class="max-w-[760px] mx-auto space-y-8"></div>
+      <div id="chatContainer" class="max-w-3xl mx-auto space-y-8"></div>
     </main>
 
     <div id="composerBar" class="px-6 pb-6 pt-2">
-      <div class="max-w-[760px] mx-auto">
+      <div class="max-w-3xl mx-auto">
         <div id="attachmentChips" class="flex flex-wrap gap-2 mb-2"></div>
+        <div id="attachmentStatus" class="mb-2 hidden text-xs text-rose-300" role="status"></div>
         <div class="composer rounded-[28px] px-3.5 py-2.5 flex items-end gap-2">
-          <label class="cursor-pointer p-2 text-slate-400 hover:text-white rounded-full hover:bg-white/5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
+          <label aria-label="Attach files" title="Attach files" class="min-w-[44px] min-h-[44px] cursor-pointer flex items-center justify-center text-slate-300 hover:text-white rounded-full hover:bg-white/5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
             <input id="fileInput" type="file" multiple class="hidden" onchange="handleFiles(this.files)" />
           </label>
-          <textarea id="promptInput" rows="1" placeholder="Message Kala" class="flex-1 bg-transparent text-[15px] text-slate-100 placeholder-slate-500 resize-none focus:outline-none py-1.5 max-h-44"></textarea>
-          <button onclick="sendMessage()" class="w-9 h-9 rounded-full bg-white text-[#131314] hover:bg-slate-200 flex items-center justify-center text-sm font-semibold shrink-0">↑</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <!-- Menu Section Modal (API Keys & Quota / Endpoints) -->
-  <div id="menuModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="w-full max-w-2xl bg-[#18191c] border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col sm:flex-row min-h-[440px]">
-
-      <!-- Left Modal Nav -->
-      <div class="w-full sm:w-48 bg-[#121316] border-b sm:border-b-0 sm:border-r border-white/[0.07] p-4 flex flex-col justify-between">
-        <div class="space-y-1">
-          <div class="px-2.5 pb-2 text-[11px] font-medium uppercase tracking-wider text-slate-500">Workspace</div>
-          <button id="secKeysBtn" onclick="switchMenuSection('keys')" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.09] text-white transition">
-            API Keys & Quota
-          </button>
-          <button id="secEndpointsBtn" onclick="switchMenuSection('endpoints')" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.04] transition">
-            Endpoints
-          </button>
-        </div>
-        <div class="hidden sm:block px-2.5 pt-4 border-t border-white/[0.06] text-[11px] text-slate-500">
-          Kala API v1
-        </div>
-      </div>
-
-      <!-- Right Modal Content -->
-      <div class="flex-1 flex flex-col min-w-0">
-        <div class="px-6 py-4 border-b border-white/[0.07] flex items-center justify-between">
-          <div>
-            <h2 class="text-sm font-semibold text-white">API Keys & Quota</h2>
-            <p class="text-[11px] text-slate-400 mt-0.5">Connect any device with a daily chat limit.</p>
-          </div>
-          <button onclick="closeMenuModal()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] flex items-center justify-center text-sm transition">✕</button>
-        </div>
-
-        <div class="flex-1 p-6 overflow-y-auto space-y-5 text-xs">
-          <!-- API Keys Section -->
-          <div id="secKeys" class="space-y-5">
-            <!-- Quota Card -->
-            <div class="rounded-xl bg-[#121316] border border-white/[0.07] p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-medium text-slate-400">Daily Usage</span>
-                <span class="inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-400/20">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Active
-                </span>
-              </div>
-              <div class="flex items-baseline justify-between">
-                <div class="text-2xl font-semibold text-white tabular-nums tracking-tight" id="quotaHeroRem">250</div>
-                <div class="text-[11px] text-slate-400 font-mono" id="usageSummary">Used 0 of 250 today</div>
-              </div>
-              <div class="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
-                <div id="quotaBar" class="h-full bg-indigo-400 rounded-full transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <!-- Create Key Form -->
-            <div class="space-y-3">
-              <div class="text-[11px] font-medium text-slate-300">Generate New Key</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-[11px] text-slate-400 mb-1.5">API Base URL</label>
-                  <input id="kalaApiBase" type="text" placeholder="http://127.0.0.1:8080" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-                </div>
-                <div>
-                  <label class="block text-[11px] text-slate-400 mb-1.5">Admin Secret</label>
-                  <input id="adminSecret" type="password" placeholder="X-Admin-Secret" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="col-span-1 sm:col-span-2">
-                  <label class="block text-[11px] text-slate-400 mb-1.5">Device Label</label>
-                  <input id="keyLabel" type="text" placeholder="e.g. Phone, Laptop" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-                </div>
-                <div>
-                  <label class="block text-[11px] text-slate-400 mb-1.5">Daily Limit</label>
-                  <input id="keyLimit" type="number" value="250" min="1" max="10000" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 font-mono transition" />
-                </div>
-              </div>
-              <div class="flex items-center gap-2 pt-1">
-                <button onclick="generateKalaKey()" class="px-4 py-2 rounded-lg bg-white hover:bg-slate-200 text-[#121316] font-semibold focus:outline-none transition">Generate API Key</button>
-                <button onclick="refreshUsage()" class="px-3.5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/10 text-slate-200 font-medium focus:outline-none transition">Sync Quota</button>
-              </div>
-            </div>
-
-            <!-- Newly Created Key Banner -->
-            <div id="newKeyBox" class="hidden p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 space-y-2">
-              <div class="text-[11px] text-emerald-300 font-medium">Key created — copy and store it safely</div>
-              <div class="flex items-center justify-between gap-2 bg-black/30 rounded-lg px-3 py-2">
-                <code id="newKeyValue" class="font-mono text-[11px] text-white break-all"></code>
-                <button onclick="copyNewKey()" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white text-[11px] shrink-0 transition">Copy</button>
-              </div>
-            </div>
-
-            <!-- Active Key -->
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1.5">Active Key for This Browser</label>
-              <input id="activeKalaKey" type="text" placeholder="kala-..." class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 font-mono transition" />
-            </div>
-          </div>
-
-          <!-- Endpoints Section -->
-          <div id="secEndpoints" class="hidden space-y-4">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1.5">Ollama Base URL</label>
-              <input id="ollamaUrl" type="text" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1.5">External OpenAI-Compatible URL</label>
-              <input id="extUrl" type="text" placeholder="https://api.openai.com/v1" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1.5">External API Key</label>
-              <input id="extKey" type="password" placeholder="sk-..." class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1.5">External Model</label>
-              <input id="extModel" type="text" placeholder="gpt-4o-mini" class="w-full bg-[#121316] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-lg px-3 py-2 text-slate-100 transition" />
-            </div>
-          </div>
-        </div>
-
-        <div class="px-6 py-3.5 border-t border-white/[0.07] bg-[#121316]/60 flex justify-end gap-2">
-          <button onclick="closeMenuModal()" class="px-3.5 py-1.5 rounded-lg text-slate-300 hover:bg-white/[0.06] transition">Close</button>
-          <button onclick="saveMenuSettings()" class="px-4 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-[#121316] font-semibold transition">Save Changes</button>
+          <textarea id="promptInput" rows="1" placeholder="Ask Kala anything" aria-label="Message Kala" class="flex-1 min-w-0 bg-transparent text-[15px] text-slate-100 placeholder-slate-500 resize-none focus:outline-none py-2 max-h-44"></textarea>
+          <select id="composerModelSelect" class="composer-model" aria-label="Model" onchange="syncModelSelect(this.value)">
+            <option value="auto">Auto</option>
+            <option value="kala:latest">kala:latest</option>
+          </select>
+          <button onclick="sendMessage()" aria-label="Send message" title="Send message" class="composer-send rounded-full bg-[#a8c7fa] text-[#131314] hover:bg-[#c4d9ff] flex items-center justify-center text-base font-semibold shrink-0">↑</button>
         </div>
       </div>
     </div>
   </div>
 
 <script>
-  const defaultOllama = "http://127.0.0.1:11434";
   const defaultApiBase = "https://kala-ai.ravichandrasr091.workers.dev";
+  localStorage.removeItem("kala_settings_v6");
   let state = {
     chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
     activeId: null,
     mode: "auto",
     attachments: [],
+    attachmentError: "",
     loading: false,
-    quota: JSON.parse(localStorage.getItem("kala_quota_v6") || '{"used":0,"limit":250}'),
-    settings: JSON.parse(localStorage.getItem("kala_settings_v6") || JSON.stringify({
-      ollamaUrl: defaultOllama, apiBase: defaultApiBase, adminSecret: "", activeKey: "", extUrl: "", extKey: "", extModel: ""
-    }))
+    quota: { used: 0, limit: 1000 },
   };
-  if (state.settings.apiBase === window.location.origin && window.location.hostname === "ravichandrasr091-ux.github.io") {
-    state.settings.apiBase = defaultApiBase;
-  }
-
-  function getKalaApiConfig({ refreshStored = false, apiBaseOverride = "" } = {}) {
-    const currentKey = String(state.settings.activeKey || "").trim();
-    const currentBase = String(state.settings.apiBase || "").trim();
-    const saved = refreshStored || !currentKey || !currentBase
-      ? JSON.parse(localStorage.getItem("kala_settings_v6") || "{}")
-      : {};
-    const savedKey = String(saved.activeKey || "").trim();
-    const savedBase = String(saved.apiBase || "").trim();
-    const apiKey = refreshStored ? (savedKey || currentKey) : (currentKey || savedKey);
-    const overrideBase = String(apiBaseOverride || "").trim();
-    const base = overrideBase || (refreshStored ? (savedBase || currentBase) : (currentBase || savedBase));
-    const apiBase = base.replace(/\/+$/, "") || defaultApiBase;
-    state.settings.activeKey = apiKey;
-    state.settings.apiBase = apiBase;
-    return { apiKey, apiBase };
-  }
-  function isAuthFailure(status, detail) {
-    return status === 401 || status === 403 || /missing authentication header/i.test(String(detail || ""));
+  for (const chat of state.chats) {
+    chat.messages = chat.messages.filter((message) =>
+      !(message.role === "assistant" && (message.model === "system" || message.authStatus))
+    );
   }
 
   function saveState() {
     localStorage.setItem("kala_chats_v6", JSON.stringify(state.chats));
     localStorage.setItem("kala_quota_v6", JSON.stringify(state.quota));
-    localStorage.setItem("kala_settings_v6", JSON.stringify(state.settings));
   }
   function currentChat() { return state.chats.find(c => c.id === state.activeId); }
   function toggleRail() {
@@ -536,83 +363,41 @@
     document.getElementById("railBackdrop").classList.add("hidden");
     document.getElementById("openRailBtn").setAttribute("aria-expanded", "false");
   }
-  function openMenuSection(sec) {
-    closeRail();
-    kalaApiBase.value = state.settings.apiBase || defaultApiBase;
-    adminSecret.value = state.settings.adminSecret || "";
-    activeKalaKey.value = state.settings.activeKey || "";
-    ollamaUrl.value = state.settings.ollamaUrl || defaultOllama;
-    extUrl.value = state.settings.extUrl || "";
-    extKey.value = state.settings.extKey || "";
-    extModel.value = state.settings.extModel || "";
-    switchMenuSection(sec);
-    menuModal.classList.remove("hidden"); menuModal.classList.add("flex");
-  }
-  function switchMenuSection(sec) {
-    secKeys.classList.toggle("hidden", sec !== "keys");
-    secEndpoints.classList.toggle("hidden", sec !== "endpoints");
-    secKeysBtn.className = sec === "keys" ? "px-3 py-1.5 rounded-md bg-white/[0.14] text-white font-medium" : "px-3 py-1.5 rounded-md text-slate-400 hover:text-white";
-    secEndpointsBtn.className = sec === "endpoints" ? "px-3 py-1.5 rounded-md bg-white/[0.14] text-white font-medium" : "px-3 py-1.5 rounded-md text-slate-400 hover:text-white";
-  }
-  function closeMenuModal() { menuModal.classList.add("hidden"); menuModal.classList.remove("flex"); }
-  function saveMenuSettings() {
-    state.settings = {
-      apiBase: (kalaApiBase.value || defaultApiBase).trim().replace(/\/$/, ""),
-      adminSecret: adminSecret.value.trim(),
-      activeKey: activeKalaKey.value.trim(),
-      ollamaUrl: (ollamaUrl.value || defaultOllama).trim().replace(/\/$/, ""),
-      extUrl: extUrl.value.trim().replace(/\/$/, ""),
-      extKey: extKey.value.trim(),
-      extModel: extModel.value.trim()
-    };
-    saveState(); renderQuota(); closeMenuModal();
-  }
   function renderQuota() {
-    const rem = Math.max(0, (state.quota.limit || 250) - (state.quota.used || 0));
-    quotaText.textContent = `${rem}/${state.quota.limit || 250} left`;
-    headerQuota.textContent = `${rem} / ${state.quota.limit || 250} today`;
-    quotaDot.className = rem === 0 ? "w-2 h-2 rounded-full bg-rose-400" : "w-2 h-2 rounded-full bg-emerald-400";
-    const pct = Math.min(100, Math.round(((state.quota.used || 0) / Math.max(1, state.quota.limit || 250)) * 100));
-    const hero = document.getElementById("quotaHeroRem");
-    const bar = document.getElementById("quotaBar");
-    if (hero) hero.textContent = rem;
-    if (bar) bar.style.width = pct + "%";
-    usageSummary.textContent = `Used ${state.quota.used || 0} of ${state.quota.limit || 250} today`;
+    const limit = Math.max(1, Number(state.quota.limit) || 1000);
+    const used = Math.max(0, Number(state.quota.used) || 0);
+    const remaining = Math.max(0, limit - used);
+    document.getElementById("quotaText").textContent = `${remaining}/${limit} today`;
+    document.getElementById("headerQuota").textContent = `${remaining} / ${limit} today`;
+    document.getElementById("quotaDot").className = remaining === 0
+      ? "w-2 h-2 rounded-full bg-rose-400"
+      : "w-2 h-2 rounded-full bg-emerald-400";
   }
-  async function generateKalaKey() {
-    const { apiBase: base } = getKalaApiConfig({ apiBaseOverride: kalaApiBase.value });
-    const secret = adminSecret.value.trim();
-    const label = (keyLabel.value || "device").trim();
-    const daily_limit = Number(keyLimit.value || 250);
-    if (!secret) return alert("Enter your X-Admin-Secret first.");
-    const r = await fetch(`${base}/v1/keys/create`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Secret": secret },
-      body: JSON.stringify({ label, daily_limit })
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) return alert(data.detail || `Failed (${r.status})`);
-    state.settings.apiBase = base;
-    state.settings.adminSecret = secret;
-    state.settings.activeKey = data.api_key;
-    activeKalaKey.value = data.api_key;
-    newKeyValue.textContent = data.api_key;
-    newKeyBox.classList.remove("hidden");
-    state.quota = { used: 0, limit: daily_limit };
-    saveState(); renderQuota();
+  function updateQuota(data) {
+    const usage = data.usage || data;
+    const limit = Number(usage.daily_limit ?? data.daily_limit);
+    const remaining = Number(usage.daily_remaining ?? data.daily_remaining ?? data.remaining);
+    if (!Number.isFinite(limit) || limit < 1 || !Number.isFinite(remaining)) return;
+    state.quota = { used: Math.max(0, limit - remaining), limit };
+    saveState();
+    renderQuota();
   }
-  function copyNewKey() { navigator.clipboard.writeText(newKeyValue.textContent || ""); }
   async function refreshUsage() {
-    const { apiBase: base, apiKey } = getKalaApiConfig();
-    const key = String(activeKalaKey.value || "").trim() || apiKey;
-    if (!key) return renderQuota();
     try {
-      const r = await fetch(`${base}/v1/usage`, { headers: { Authorization: `Bearer ${key}` } });
-      if (!r.ok) return;
-      const d = await r.json();
-      state.quota = { used: d.used ?? 0, limit: d.daily_limit ?? 250 };
-      saveState(); renderQuota();
-    } catch {}
+      const response = await fetch(`${defaultApiBase}/v1/usage`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(`Quota request failed (${response.status}).`);
+      updateQuota(data);
+    } catch {
+      document.getElementById("headerQuota").textContent = "Quota unavailable";
+      document.getElementById("headerQuota").title = "Quota will refresh after the next request.";
+      console.warn("Could not refresh Kala quota.");
+    }
+  }
+  function syncModelSelect(model) {
+    const value = model === "kala:latest" ? "kala:latest" : "auto";
+    modelSelect.value = value;
+    composerModelSelect.value = value;
   }
 
   function setMode(m) {
@@ -622,17 +407,32 @@
       document.getElementById(id).className = k === m ? "px-3 py-1 rounded-full bg-white/[0.14] text-white font-medium" : "px-3 py-1 rounded-full text-slate-400 hover:text-white";
     }
   }
-  function routeAutomatically(text, hasImages) {
-    const sel = modelSelect.value;
+  function routeAutomatically(text) {
     const researchRe = /\b(research|analyze|analyse|compare|comparison|benchmark|audit|architecture|pros and cons|deep dive|report)\b/i;
     const effectiveMode = state.mode === "auto" ? (researchRe.test(text) || text.length > 260 ? "research" : "chat") : state.mode;
-    let model = "kala:latest";
-    if (effectiveMode === "image" || effectiveMode === "video") model = "kala-api";
-    else if (sel === "auto" || sel === "kala-api" || sel === "ollama:kala:latest") model = "kala-api";
-    else if (sel === "external") model = "external";
-    else if (hasImages) model = "qwen3-vl:2b";
-    else if (sel !== "auto") model = sel.replace("ollama:", "");
+    const model = modelSelect.value === "kala:latest" ? "kala:latest" : "auto";
     return { effectiveMode, model };
+  }
+  function toWorkerMessages(chat, systemPrompt) {
+    return [
+      { role: "system", content: systemPrompt },
+      ...chat.messages.map((message) => {
+        const text = message.rawPrompt || message.content || "";
+        if (message.role !== "user" || !message.images?.length) {
+          return { role: message.role, content: text };
+        }
+        return {
+          role: message.role,
+          content: [
+            ...(text ? [{ type: "text", text }] : []),
+            ...message.images.map((image) => ({
+              type: "image_url",
+              image_url: { url: image.startsWith("data:") ? image : `data:image/png;base64,${image}` },
+            })),
+          ],
+        };
+      }),
+    ];
   }
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -658,49 +458,71 @@
     saveState(); render();
   }
   async function handleFiles(fileList) {
-    for (const file of fileList) {
-      if (file.type.startsWith("image/")) {
-        const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(file); });
-        state.attachments.push({ kind: "image", name: file.name, base64: b64 });
-      } else {
-        try {
-          const fd = new FormData(); fd.append("file", file);
-          const resp = await fetch(`${state.settings.apiBase || defaultApiBase}/extract`, { method: "POST", body: fd });
-          const data = resp.ok ? await resp.json() : { text: await file.text() };
-          state.attachments.push({ kind: "text", name: file.name, text: (data.text || "").slice(0, 12000) });
-        } catch {
-          const text = await file.text().catch(() => "");
-          state.attachments.push({ kind: "text", name: file.name, text: text.slice(0, 12000) });
+    state.attachmentError = "";
+    let activeFile = "selected file";
+    try {
+      for (const file of fileList) {
+        activeFile = file.name;
+        if (file.type.startsWith("image/")) {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => typeof reader.result === "string"
+              ? resolve(reader.result)
+              : reject(new Error("Image could not be read."));
+            reader.onerror = () => reject(reader.error || new Error("Image could not be read."));
+            reader.readAsDataURL(file);
+          });
+          state.attachments.push({ kind: "image", name: file.name, dataUrl });
+        } else {
+          state.attachments.push({ kind: "text", name: file.name, text: (await file.text()).slice(0, 12000) });
         }
       }
+    } catch (error) {
+      state.attachmentError = `Could not read ${activeFile}: ${String(error.message || error)}`;
+      console.error("Could not read attachment.", error);
+    } finally {
+      renderAttachments();
+      fileInput.value = "";
     }
-    renderAttachments(); fileInput.value = "";
   }
   function removeAttachment(i) { state.attachments.splice(i, 1); renderAttachments(); }
   function renderAttachments() {
-    attachmentChips.innerHTML = state.attachments.map((a, i) => `<span class="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full bg-white/[0.08] text-slate-200">${a.name}<button onclick="removeAttachment(${i})">×</button></span>`).join("");
+    attachmentChips.innerHTML = state.attachments.map((a, i) => `<span class="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full bg-white/[0.08] text-slate-200">${escapeHtml(a.name)}<button aria-label="Remove ${escapeHtml(a.name)}" onclick="removeAttachment(${i})">×</button></span>`).join("");
+    attachmentStatus.textContent = state.attachmentError;
+    attachmentStatus.classList.toggle("hidden", !state.attachmentError);
   }
 
-  async function sendMessage(overrideText) {
+  async function sendMessage(overrideText, { regenerate = false } = {}) {
     if (state.loading) return;
     const rawText = (overrideText ?? promptInput.value).trim();
-    if (!rawText && !state.attachments.length) return;
+    if (!rawText && !state.attachments.length && !regenerate) return;
     const chat = currentChat(); if (!chat) return;
 
-    const parts = [rawText], images = [];
+    const parts = [rawText];
+    const images = [];
     for (const a of state.attachments) {
-      if (a.kind === "image") images.push(a.base64);
+      if (a.kind === "image") images.push(a.dataUrl);
       else if (a.text) parts.push(`\n\n${a.text}`);
     }
-    const { effectiveMode, model } = routeAutomatically(rawText, images.length > 0);
-    chat.messages.push({ role: "user", content: rawText || "[Attached files]", rawPrompt: parts.join("").trim(), images });
-    if (chat.title === "New chat") chat.title = (rawText || "Session").slice(0, 34);
-    state.attachments = []; renderAttachments(); promptInput.value = ""; promptInput.style.height = "auto";
+    const { effectiveMode, model } = routeAutomatically(rawText);
+    if (!regenerate) {
+      chat.messages.push({
+        role: "user",
+        content: rawText || "[Attached files]",
+        rawPrompt: parts.join("").trim(),
+        images,
+      });
+      if (chat.title === "New chat") chat.title = (rawText || "Session").slice(0, 34);
+      state.attachments = [];
+      renderAttachments();
+      promptInput.value = "";
+      promptInput.style.height = "auto";
+    }
     state.loading = true; saveState(); render();
 
     const row = document.createElement("div");
     row.className = "flex items-start gap-3.5";
-    row.innerHTML = `<div class="w-7 h-7 rounded-full bg-[#a8c7fa]/15 text-[#a8c7fa] flex items-center justify-center text-sm spark">✦</div><div class="flex-1 text-sm text-slate-400 pt-1">${effectiveMode === "research" ? `<div class="mb-2">Researching · <span class="font-mono text-xs">${model}</span></div>${researchStepsCard([{ label: "Planning research", status: "in progress" }, { label: "Searching sources", status: "pending" }, { label: "Synthesizing findings", status: "pending" }])}` : `${effectiveMode === "image" ? "Generating image" : effectiveMode === "video" ? "Generating video" : "Thinking"} · <span class="font-mono text-xs">${model}</span>`}</div>`;
+    row.innerHTML = `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div><div class="flex-1 text-sm text-slate-400 pt-1">${effectiveMode === "research" ? `<div class="mb-2">Researching · <span class="font-mono text-xs">${model}</span></div>${researchStepsCard([{ label: "Planning research", status: "in progress" }, { label: "Searching sources", status: "pending" }, { label: "Synthesizing findings", status: "pending" }])}` : `${effectiveMode === "image" ? "Generating image" : effectiveMode === "video" ? "Generating video" : "Thinking"} · <span class="font-mono text-xs">${model}</span>`}</div>`;
     chatContainer.appendChild(row);
     chatScroll.scrollTop = chatScroll.scrollHeight;
 
@@ -710,107 +532,73 @@
 
     const t0 = performance.now();
     try {
-      let reply = "", badge = model, researchSteps = [], mediaOutput = false;
-      if (model === "kala-api") {
-        let apiConfig = getKalaApiConfig();
-        if (!apiConfig.apiKey) throw new Error("Generate or paste a Kala API key under API Keys & Quota.");
-        const isResearch = effectiveMode === "research";
-        const isMedia = effectiveMode === "image" || effectiveMode === "video";
-        const endpoint = isResearch ? "/v1/research" : effectiveMode === "image" ? "/v1/media/image" : effectiveMode === "video" ? "/v1/media/video" : "/v1/chat/completions";
-        const payload = isResearch
-          ? { query: parts.join("\n\n").trim() }
-          : isMedia
-            ? { prompt: rawText }
-            : { model: "kala:latest", messages: [{ role: "system", content: sys }, ...chat.messages.map(m => ({ role: m.role, content: m.rawPrompt || m.content }))] };
-        const requestWorker = config => fetch(`${config.apiBase}${endpoint}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-          body: JSON.stringify(payload)
-        });
-        let r = await requestWorker(apiConfig);
-        let d = await r.json().catch(() => ({}));
-        const autoChat = modelSelect.value === "auto" && endpoint === "/v1/chat/completions";
-        const firstDetail = d.detail || d.error?.message || "";
-        let autoFixAuthAttempted = false;
-        if (autoChat && isAuthFailure(r.status, firstDetail)) {
-          autoFixAuthAttempted = true;
-          const firstStatus = `${r.status} ${endpoint}`;
-          apiConfig = getKalaApiConfig({ refreshStored: true });
-          if (apiConfig.apiKey) {
-            try {
-              r = await requestWorker(apiConfig);
-              d = await r.json().catch(() => ({}));
-            } catch (error) {
-              error.authStatus = firstStatus;
-              throw error;
-            }
-          }
-        }
-        if (!r.ok) {
-          const detail = d.detail || d.error?.message || `HTTP ${r.status}`;
-          const error = new Error(detail);
-          if (isAuthFailure(r.status, detail) || autoFixAuthAttempted) {
-            error.authStatus = `${r.status} ${endpoint}`;
-          }
-          throw error;
-        }
-        if (isResearch) {
-          reply = d.answer || "No research response.";
-          researchSteps = d.steps || [];
-        } else if (isMedia) {
-          const output = d.data ?? d.job ?? d;
-          reply = typeof output === "string" ? output : JSON.stringify(output, null, 2);
-          mediaOutput = true;
-        } else {
-          reply = d.choices?.[0]?.message?.content || "No response.";
-        }
-        const dailyRemaining = d.usage?.daily_remaining ?? d.daily_remaining;
-        if (typeof dailyRemaining === "number") {
-          state.quota.limit = d.usage?.daily_limit || 250;
-          state.quota.used = Math.max(0, state.quota.limit - dailyRemaining);
-        }
-      } else if (model === "external") {
-        const { extUrl, extKey, extModel } = state.settings;
-        if (!extUrl || !extKey || !extModel) throw new Error("Configure External API under Endpoints.");
-        badge = extModel;
-        const r = await fetch(`${extUrl}/chat/completions`, {
-          method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${extKey}` },
-          body: JSON.stringify({ model: extModel, messages: [{ role: "system", content: sys }, ...chat.messages.map(m => ({ role: m.role, content: m.rawPrompt || m.content }))], stream: false })
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        reply = (await r.json()).choices?.[0]?.message?.content || "No response.";
+      const isResearch = effectiveMode === "research";
+      const isMedia = effectiveMode === "image" || effectiveMode === "video";
+      const endpoint = isResearch
+        ? "/v1/research"
+        : effectiveMode === "image"
+          ? "/v1/media/image"
+          : effectiveMode === "video"
+            ? "/v1/media/video"
+            : "/v1/chat/completions";
+      const payload = isResearch
+        ? { query: parts.join("\n\n").trim(), model }
+        : isMedia
+          ? { prompt: rawText, model }
+          : { model, messages: toWorkerMessages(chat, sys) };
+      const response = await fetch(`${defaultApiBase}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      updateQuota(data);
+      if (!response.ok) {
+        const detail = response.status >= 500 || response.status === 401 || response.status === 403
+          ? "Kala couldn't complete the request. Please try again later."
+          : data.detail || `Request failed (${response.status}).`;
+        throw new Error(detail);
+      }
+
+      let reply = "", badge = data.model || model, researchSteps = [], mediaOutput = false;
+      if (isResearch) {
+        reply = data.answer || "No research response.";
+        researchSteps = data.steps || [];
+      } else if (isMedia) {
+        const output = data.data ?? data.job ?? data;
+        reply = typeof output === "string" ? output : JSON.stringify(output, null, 2);
+        mediaOutput = true;
       } else {
-        const r = await fetch(`${(state.settings.ollamaUrl || defaultOllama)}/api/chat`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model,
-            messages: [
-              { role: "system", content: sys },
-              ...chat.messages.map(m => ({
-                role: m.role,
-                content: m.rawPrompt || m.content,
-                ...(m.images?.length ? { images: m.images } : {})
-              }))
-            ],
-            stream: false,
-            keep_alive: "30m",
-            options: {
-              num_ctx: 2048,
-              num_predict: effectiveMode === "research" ? 900 : 256,
-              temperature: 0.6
-            }
-          })
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        reply = (await r.json()).message?.content || "No response.";
+        reply = data.choices?.[0]?.message?.content || "No response.";
       }
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
       chat.messages.push({ role: "assistant", content: reply, model: badge, mode: effectiveMode, elapsed, steps: researchSteps, mediaOutput });
     } catch (e) {
-      chat.messages.push({ role: "assistant", content: `> ${e.message}`, model: "system", mode: effectiveMode, elapsed: "0s", authStatus: e.authStatus || "" });
+      chat.messages.push({ role: "assistant", content: `> ${e.message}`, model, mode: effectiveMode, elapsed: "0s" });
     } finally {
       state.loading = false; saveState(); renderQuota(); render();
     }
+  }
+
+  async function copyMessage(index) {
+    try {
+      await navigator.clipboard.writeText(currentChat()?.messages[index]?.content || "");
+    } catch (error) {
+      console.error("Could not copy the response.", error);
+    }
+  }
+  function regenerateMessage(index) {
+    if (state.loading) return;
+    const chat = currentChat();
+    if (!chat) return;
+    let userIndex = index - 1;
+    while (userIndex >= 0 && chat.messages[userIndex].role !== "user") userIndex -= 1;
+    if (userIndex < 0) return;
+    const userMessage = chat.messages[userIndex];
+    chat.messages = chat.messages.slice(0, userIndex + 1);
+    saveState();
+    render();
+    sendMessage(userMessage.rawPrompt || userMessage.content, { regenerate: true });
   }
 
   function render() {
@@ -822,19 +610,21 @@
     const chat = currentChat();
     if (!chat || !chat.messages.length) {
       chatContainer.innerHTML = `<section class="welcome-state">
-        <img class="welcome-logo" src="assets/logo.png" alt="Kala AI" />
-        <div class="welcome-kicker">Your AI workspace</div>
-        <h1 class="welcome-title">What can Kala help you explore, Ravichandra?</h1>
-        <p class="welcome-copy">Chat, dig into research, or create something new. Your modes and daily quota are always ready when you are.</p>
-        <div class="welcome-capabilities" aria-label="Kala capabilities">
-          <span>Thoughtful chat</span><span>Deep research</span><span>Creative tools</span>
+        <div class="welcome-mark"><img src="assets/icon.png" alt="Kala sparkle" /></div>
+        <h1 class="welcome-title">Hello, how can I help?</h1>
+        <p class="welcome-copy">Chat with Kala, explore an idea, or start with one of these suggestions.</p>
+        <div class="suggestion-grid">
+          <button class="suggestion-chip" onclick="sendMessage('Explain a complex idea simply')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M5 8h14M7 16h10"/></svg><span>Explain a complex idea simply</span></button>
+          <button class="suggestion-chip" onclick="sendMessage('Help me brainstorm creative ideas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18h6m-5 3h4m-2-19a7 7 0 0 0-4 12.7c.8.6 1 1.1 1 1.8h6c0-.7.2-1.2 1-1.8A7 7 0 0 0 12 2Z"/></svg><span>Help me brainstorm creative ideas</span></button>
+          <button class="suggestion-chip" onclick="sendMessage('Research a topic and summarize the sources')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path stroke-linecap="round" stroke-linejoin="round" d="m16 16 4.5 4.5"/></svg><span>Research a topic with sources</span></button>
+          <button class="suggestion-chip" onclick="sendMessage('Help me plan my next project')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 9h8M8 13h5M8 17h3"/></svg><span>Help me plan my next project</span></button>
         </div>
       </section>`;
       return;
     }
-    chatContainer.innerHTML = chat.messages.map(m => m.role === "user"
+    chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
       ? `<div class="flex justify-end"><div class="user-bubble max-w-[92%] md:max-w-[75%] rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${m.content}</div></div>`
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2">${m.authStatus ? `<div class="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-xs"><span class="font-medium text-amber-200">Auto-fix auth</span><span class="font-mono text-amber-100/80">${escapeHtml(m.authStatus)}</span><button onclick="openMenuSection('keys')" class="rounded-md bg-white/[0.08] px-2.5 py-1 text-slate-200 hover:bg-white/[0.14]">Open API Keys &amp; Quota</button></div>` : ""}${m.mode === "research" ? researchStepsCard(m.steps) : ""}<div class="prose-ai">${m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : marked.parse(m.content || "")}</div><div class="flex items-center gap-3 text-xs text-slate-500"><button onclick='navigator.clipboard.writeText(${JSON.stringify(m.content)})' class="hover:text-slate-200">Copy</button><span>${m.mode === "research" ? "Deep Research · " : ""}${m.mode === "image" ? "Image · " : ""}${m.mode === "video" ? "Video · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
+      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2">${m.mode === "research" ? researchStepsCard(m.steps) : ""}<div class="prose-ai">${m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : marked.parse(m.content || "")}</div><div class="message-actions flex items-center gap-1 text-xs text-slate-500"><button aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><span class="ml-2">${m.mode === "research" ? "Deep Research · " : ""}${m.mode === "image" ? "Image · " : ""}${m.mode === "video" ? "Video · " : ""}${m.model || ""} · ${m.elapsed || ""}</span></div></div></div>`
     ).join("");
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
