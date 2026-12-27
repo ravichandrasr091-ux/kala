@@ -347,7 +347,7 @@
     const effectiveMode = state.mode === "auto" ? (researchRe.test(text) || text.length > 260 ? "research" : "chat") : state.mode;
     let model = "kala:latest";
     if (effectiveMode === "image" || effectiveMode === "video") model = "kala-api";
-    else if (sel === "kala-api" || (sel === "auto" && window.location.hostname === "ravichandrasr091-ux.github.io")) model = "kala-api";
+    else if (sel === "auto" || sel === "kala-api" || sel === "ollama:kala:latest") model = "kala-api";
     else if (sel === "external") model = "external";
     else if (hasImages) model = "qwen3-vl:2b";
     else if (sel !== "auto") model = sel.replace("ollama:", "");
