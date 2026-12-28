@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -15,6 +15,7 @@
       <button data-tab="personal" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Personal intelligence</button>
       <button data-tab="routing" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Routing & Media</button>
       <button data-tab="tasks" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Task settings</button>
+      <button data-tab="developer" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Developer & API</button>
       <button data-tab="data" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Data & PDF Export</button>
       <div class="pt-2 mt-2 border-t border-white/10">
         <a href="index.html" class="block px-3 py-2 rounded-xl text-sm text-sky-300 hover:bg-white/10">← Back to Chat</a>
@@ -63,6 +64,36 @@
 
       <section data-panel="tasks" class="hidden space-y-3">
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="taskModeEnabled" /> Enable task mode & scheduled digests</label>
+      </section>
+
+      <section data-panel="developer" class="hidden space-y-5">
+        <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-2">
+          <div class="text-sm font-medium">API Base URL</div>
+          <div class="flex gap-2">
+            <input id="kalaBaseUrl" readonly class="flex-1 rounded-xl bg-[#12151b] border border-white/15 px-3 py-2 text-xs font-mono text-slate-200" value="https://kala-ai.ravichandrasr091.workers.dev/v1" />
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('kalaBaseUrl').value)" class="px-3 py-2 rounded-xl border border-white/15 text-xs hover:bg-white/10">Copy</button>
+          </div>
+          <div class="text-xs text-slate-400">OpenAI-compatible endpoint: <code class="text-slate-200">POST /v1/chat/completions</code> &bull; Model: <code class="text-slate-200">kala:latest</code></div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="text-sm font-medium">Secret API Keys</div>
+              <div class="text-xs text-slate-400">Generate keys for external apps. Keys created here are stored in your browser until you sync them to Worker KV.</div>
+            </div>
+            <button type="button" id="genApiKeyBtn" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300">+ Generate secret key</button>
+          </div>
+          <div id="apiKeyList" class="space-y-2"></div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-2">
+          <div class="text-sm font-medium">Quickstart (cURL)</div>
+          <pre id="kalaCurlSnippet" class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://kala-ai.ravichandrasr091.workers.dev/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_KALA_SECRET_KEY" \
+  -d '{"model":"kala:latest","messages":[{"role":"user","content":"Hello Kala"}]}'</pre>
+        </div>
       </section>
 
       <section data-panel="data" class="hidden space-y-3">
@@ -134,5 +165,72 @@
       };
     })();
   </script>
+<script>
+    (function() {
+      var KEY_STORE = "kala_api_keys_v1";
+      function loadKeys() {
+        try { return JSON.parse(localStorage.getItem(KEY_STORE) || "[]"); } catch(_) { return []; }
+      }
+      function saveKeys(list) {
+        localStorage.setItem(KEY_STORE, JSON.stringify(list));
+      }
+      function maskKey(k) {
+        return k.slice(0, 11) + "..." + k.slice(-4);
+      }
+      function makeKey() {
+        var bytes = new Uint8Array(24);
+        crypto.getRandomValues(bytes);
+        var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        var out = "kala_sk_";
+        for (var i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
+        return out;
+      }
+      function renderKeys() {
+        var box = document.getElementById("apiKeyList");
+        if (!box) return;
+        var list = loadKeys();
+        if (!list.length) {
+          box.innerHTML = '<div class="text-xs text-slate-500 py-2">No secret keys yet. Click <strong>+ Generate secret key</strong> to create one.</div>';
+          return;
+        }
+        box.innerHTML = list.map(function(item, idx) {
+          var shown = item.reveal ? item.key : maskKey(item.key);
+          return '<div class="flex items-center justify-between gap-2 flex-wrap rounded-xl bg-[#12151b] border border-white/10 px-3 py-2 text-xs">' +
+            '<div class="min-w-0">' +
+              '<div class="font-medium text-slate-200">' + item.name + ' <span class="text-slate-500 font-normal">&bull; ' + item.created + '</span></div>' +
+              '<div class="font-mono text-slate-400 break-all">' + shown + '</div>' +
+            '</div>' +
+            '<div class="flex gap-1.5 shrink-0">' +
+              '<button type="button" data-act="toggle" data-i="' + idx + '" class="px-2.5 py-1 rounded-lg border border-white/15 hover:bg-white/10">' + (item.reveal ? 'Hide' : 'Show') + '</button>' +
+              '<button type="button" data-act="copy" data-i="' + idx + '" class="px-2.5 py-1 rounded-lg border border-white/15 hover:bg-white/10">Copy</button>' +
+              '<button type="button" data-act="revoke" data-i="' + idx + '" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10">Revoke</button>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+        box.querySelectorAll("button[data-act]").forEach(function(btn) {
+          btn.onclick = function() {
+            var i = Number(btn.dataset.i);
+            var act = btn.dataset.act;
+            var cur = loadKeys();
+            if (!cur[i]) return;
+            if (act === "toggle") { cur[i].reveal = !cur[i].reveal; saveKeys(cur); renderKeys(); }
+            if (act === "copy") { navigator.clipboard.writeText(cur[i].key); btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy"; }, 1200); }
+            if (act === "revoke") { cur.splice(i, 1); saveKeys(cur); renderKeys(); }
+          };
+        });
+      }
+      var genBtn = document.getElementById("genApiKeyBtn");
+      if (genBtn) {
+        genBtn.onclick = function() {
+          var list = loadKeys();
+          var name = "Key " + (list.length + 1);
+          list.unshift({ name: name, key: makeKey(), created: new Date().toLocaleDateString(), reveal: true });
+          saveKeys(list);
+          renderKeys();
+        };
+      }
+      renderKeys();
+    })();
+</script>
 </body>
 </html>
