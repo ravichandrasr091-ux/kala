@@ -430,21 +430,21 @@
     ["Library", "Images", "Scheduled", "Notebooks"].forEach(function(label) {
       var b = document.createElement("button");
       b.type = "button";
-      b.innerHTML = "<span>" + label + "</span><span style='opacity:.5'>↗</span>";
+      b.innerHTML = "<span>" + label + "</span><span style='opacity:.5'>&#8599;</span>";
       b.onclick = function() {
         var drawer = document.getElementById("artifactDrawer");
         if (drawer) {
           drawer.setAttribute("aria-hidden", "false");
           drawer.classList.add("open");
           var title = drawer.querySelector(".artifact-header");
-          if (title) title.textContent = "Kala — " + label;
+          if (title) title.textContent = "Kala - " + label;
         }
       };
       box.appendChild(b);
     });
     var pdfBtn = document.createElement("button");
     pdfBtn.type = "button";
-    pdfBtn.innerHTML = "<span>Export PDF</span><span style='opacity:.5'>⎙</span>";
+    pdfBtn.innerHTML = "<span>Export PDF</span><span style='opacity:.5'>PDF</span>";
     pdfBtn.onclick = function() { window.print(); };
     box.appendChild(pdfBtn);
 
