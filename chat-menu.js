@@ -30,12 +30,7 @@
       display: none !important;
     }
 
-    /* Polish bottom composer bar */
-    #composerBar, form:has(textarea) {
-      background: #1e1f22 !important;
-      border: 1px solid rgba(255, 255, 255, 0.10) !important;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
-    }
+    #composerBar, form:has(textarea) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
     .kala-sync-hidden { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
     #rail { display: flex !important; flex-direction: column !important; font-size: 13px !important; }
     .kala-top-nav-block { padding: 4px 8px !important; border-bottom: 1px solid rgba(255,255,255,0.08) !important; margin-bottom: 4px !important; }
