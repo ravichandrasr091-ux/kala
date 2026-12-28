@@ -281,6 +281,7 @@
 
   </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="kala-google-redirect.js"></script>
 <style id="kala-mobile-header-fix">
   @media (max-width: 640px) {
     header, nav, [class*="topbar"], [class*="header"] {
@@ -1209,18 +1210,15 @@ function renderKalaAuthUI() {
     statusEl.textContent = "Signed out";
     statusEl.className = "text-[11px] font-mono text-slate-400";
     actionsEl.classList.add("hidden"); actionsEl.classList.remove("flex");
-    if (window.google && google.accounts && google.accounts.id && KALA_GOOGLE_CLIENT_ID.indexOf("YOUR_") !== 0) {
-      google.accounts.id.initialize({
-        client_id: KALA_GOOGLE_CLIENT_ID,
-        callback: function(res) {
-          var payload = {};
-          try { payload = JSON.parse(atob(res.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) {}
-          localStorage.setItem(KALA_AUTH_KEY, JSON.stringify({ token: res.credential, email: payload.email || "Google User", name: payload.name || "" }));
-          renderKalaAuthUI();
-        }
-      });
+    if (KALA_GOOGLE_CLIENT_ID.indexOf("YOUR_") !== 0) {
       btnWrap.innerHTML = "";
-      google.accounts.id.renderButton(btnWrap, { theme: "filled_black", size: "medium", shape: "pill" });
+      var signInButton = document.createElement("button");
+      signInButton.type = "button";
+      signInButton.dataset.kalaGoogleRedirect = "true";
+      signInButton.textContent = "Continue with Google";
+      signInButton.className = "min-h-[44px] rounded-full border border-white/15 bg-white/10 px-4 text-sm text-white hover:bg-white/15";
+      signInButton.onclick = function() { window.kalaStartGoogleSignIn(); };
+      btnWrap.appendChild(signInButton);
     }
   }
 }
@@ -1346,6 +1344,14 @@ if (typeof _origOpenKalaSettings === "function") {
     else localStorage.setItem(LOCAL_KEY, JSON.stringify(obj));
   }
 
+  window.kalaCompleteGoogleSignIn = function(auth, sessionOnly) {
+    writeAuth(auth, sessionOnly);
+    var gate = document.getElementById("kalaAuthGate");
+    if (gate) { gate.classList.add("hidden"); gate.classList.remove("flex"); }
+    if (typeof window.renderKalaAuthUI === "function") window.renderKalaAuthUI();
+    window.dispatchEvent(new CustomEvent("kala-google-authenticated", { detail: auth }));
+  };
+
   window.getKalaAuth = readAuth;
 
   window.setKalaAuthMode = function(nextMode) {
@@ -1406,19 +1412,21 @@ if (typeof _origOpenKalaSettings === "function") {
   };
 
   function handleCredential(res) {
-    var sessionOnly = !!(document.getElementById("kalaSessionOnlyCheckbox") && document.getElementById("kalaSessionOnlyCheckbox").checked);
-    var payload = {};
-    try { payload = JSON.parse(atob(res.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) {}
-    writeAuth({
-      provider: "google",
-      token: res.credential,
-      email: payload.email || "Google User",
-      name: payload.name || "",
-      sessionOnly: sessionOnly
-    }, sessionOnly);
-    var gate = document.getElementById("kalaAuthGate");
-    if (gate) { gate.classList.add("hidden"); gate.classList.remove("flex"); }
-    if (typeof window.renderKalaAuthUI === "function") window.renderKalaAuthUI();
+    if (!res || !res.credential || typeof window.kalaVerifyGoogleToken !== "function") return;
+    var verifiedUser = res.kalaUser ? Promise.resolve(res.kalaUser) : window.kalaVerifyGoogleToken(res.credential);
+    verifiedUser.then(function(user) {
+      var sessionOnly = !!(document.getElementById("kalaSessionOnlyCheckbox") && document.getElementById("kalaSessionOnlyCheckbox").checked);
+      window.kalaCompleteGoogleSignIn({
+        provider: "google",
+        token: res.credential,
+        email: user.email,
+        name: user.name || "",
+        sessionOnly: sessionOnly
+      }, sessionOnly);
+    }).catch(function(error) {
+      var hint = document.getElementById("kalaGateHint");
+      if (hint) hint.textContent = error.message || "Google sign-in failed.";
+    });
   }
 
   function mountGoogleButtons() {
@@ -1429,15 +1437,30 @@ if (typeof _origOpenKalaSettings === "function") {
       if (hint) hint.textContent = "Paste your real Google OAuth Client ID to show the Google button.";
       return;
     }
-    if (!window.google || !google.accounts || !google.accounts.id) return;
-    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: handleCredential });
-    if (gateWrap) {
-      gateWrap.innerHTML = "";
-      google.accounts.id.renderButton(gateWrap, { theme: "filled_black", size: "large", width: 320, shape: "pill" });
+    function addRedirectButton(container, classes) {
+      if (!container || container.querySelector("[data-kala-google-redirect]")) return;
+      var button = document.createElement("button");
+      button.type = "button";
+      button.dataset.kalaGoogleRedirect = "true";
+      button.textContent = "Continue with Google";
+      button.className = classes;
+      button.onclick = function() { window.kalaStartGoogleSignIn(); };
+      container.appendChild(button);
     }
-    if (modalWrap && !readAuth()) {
-      modalWrap.innerHTML = "";
-      google.accounts.id.renderButton(modalWrap, { theme: "filled_black", size: "medium", shape: "pill" });
+    addRedirectButton(gateWrap, "min-h-[44px] rounded-full border border-white/15 bg-white/10 px-5 text-sm text-white hover:bg-white/15");
+    if (!readAuth()) {
+      addRedirectButton(modalWrap, "min-h-[44px] rounded-full border border-white/15 bg-white/10 px-4 text-sm text-white hover:bg-white/15");
+    }
+    if (window.google && google.accounts && google.accounts.id && !window.kalaGoogleInitStarted) {
+      window.kalaGoogleInitStarted = true;
+      window.kalaPrepareGoogleRedirect().then(function() {
+        google.accounts.id.initialize(Object.assign({
+          client_id: CLIENT_ID,
+          callback: handleCredential
+        }, window.kalaGoogleRedirectOptions()));
+      }).catch(function(error) {
+        if (hint) hint.textContent = error.message || "Google sign-in could not be initialized.";
+      });
     }
   }
 
@@ -1709,6 +1732,16 @@ if (typeof _origOpenKalaSettings === "function") {
     try { localStorage.setItem(ACCT_KEY, JSON.stringify(list.slice(0, 10))); } catch(_) {}
   }
 
+  window.addEventListener("kala-google-authenticated", function(event) {
+    var user = event.detail || {};
+    if (!user.email) return;
+    var accounts = loadAccounts().filter(function(account) { return account.email !== user.email; });
+    accounts.unshift({ name: user.name || user.email.split("@")[0], email: user.email });
+    saveAccounts(accounts);
+    localStorage.setItem(ACTIVE_KEY, user.email);
+    renderAccountDock();
+  });
+
   function renderAccountDock() {
     var list = loadAccounts();
     var activeEmail = localStorage.getItem(ACTIVE_KEY) || "";
@@ -1748,45 +1781,8 @@ if (typeof _origOpenKalaSettings === "function") {
     if (next) renderAccountDock();
   };
 
-  window.kalaGoogleSignIn = function(forcePicker) {
-    var clientId = localStorage.getItem("kala_google_client_id") || (document.querySelector('meta[name="google-signin-client_id"]') && document.querySelector('meta[name="google-signin-client_id"]').content) || "";
-    if (window.google && window.google.accounts && window.google.accounts.oauth2 && clientId) {
-      var tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: "openid email profile",
-        prompt: forcePicker ? "select_account" : "",
-        callback: function(resp) {
-          if (!resp || !resp.access_token) return;
-          fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-            headers: { Authorization: "Bearer " + resp.access_token }
-          }).then(function(r){ return r.json(); }).then(function(info){
-            if (!info || !info.email) return;
-            var list = loadAccounts().filter(function(a){ return a.email !== info.email; });
-            list.unshift({ name: info.name || info.email.split("@")[0], email: info.email });
-            saveAccounts(list);
-            localStorage.setItem(ACTIVE_KEY, info.email);
-            renderAccountDock();
-          }).catch(function(){});
-        }
-      });
-      tokenClient.requestAccessToken();
-      return;
-    }
-    var pop = document.getElementById("kalaAccountPopover");
-    if (pop) {
-      pop.classList.remove("hidden");
-      var existing = document.getElementById("kalaOauthSetupNotice");
-      if (!existing) {
-        var note = document.createElement("div");
-        note.id = "kalaOauthSetupNotice";
-        note.className = "rounded-xl bg-amber-500/10 border border-amber-400/30 p-2.5 text-[11px] text-amber-200 space-y-1.5";
-        note.innerHTML =
-          '<div class="font-medium">Google OAuth Client ID not configured</div>' +
-          '<div class="text-slate-300">Add your Web Client ID and Authorized JavaScript origin (<code>https://ravichandrasr091-ux.github.io</code>) in Settings to enable real Google account switching.</div>' +
-          '<a href="settings.html" class="inline-block px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white">Open Account Settings →</a>';
-        pop.prepend(note);
-      }
-    }
+  window.kalaGoogleSignIn = function() {
+    window.kalaStartGoogleSignIn();
   };
 
   window.kalaSignOutAccount = function() {
