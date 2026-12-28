@@ -1824,7 +1824,7 @@ async function kalaUpdatePassword() {
 async function kalaSupabaseEmailAuth(mode) {
   const email = (document.getElementById("kalaAuthEmail")?.value || "").trim();
   const password = (document.getElementById("kalaAuthPassword")?.value || "").trim();
-  const hint = document.getElementById("kalaAuthHint");
+  const hint = document.getElementById("kalaGateHint");
   const setHint = (t, isErr) => {
     if (!hint) return;
     hint.textContent = t;
@@ -1881,6 +1881,18 @@ async function kalaSupabaseEmailAuth(mode) {
     }
   }, true);
 })();
+</script>
+<script>
+window.handleKalaAuthSubmit = function (e) {
+  e.preventDefault();
+  const title = (document.getElementById("kalaAuthTitle")?.textContent || "").toLowerCase();
+  const mode = title.includes("reset") ? "reset" : (title.includes("create") || title.includes("sign up") ? "signup" : "login");
+  if (typeof window.kalaSupabaseEmailAuth === "function") {
+    return window.kalaSupabaseEmailAuth(mode);
+  }
+  const hint = document.getElementById("kalaGateHint");
+  if (hint) hint.textContent = "Supabase Auth helper not loaded.";
+};
 </script>
 </body>
 </html>
