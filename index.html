@@ -300,6 +300,13 @@
     }
   }
 </style>
+<style id="kala-modal-clean-fix">
+  #kalaProDrawer:not(.open) { display: none !important; }
+  body:has([role="dialog"]:not([aria-hidden="true"])) aside,
+  body:has([role="dialog"]:not([aria-hidden="true"])) header {
+    filter: none !important;
+  }
+</style>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -1639,146 +1646,6 @@ if (typeof _origOpenKalaSettings === "function") {
   window.addEventListener("beforeunload", syncActiveThread);
 })();
 </script><!-- /kala-history-guard -->
-<style id="kala-pro-ui-style">
-  #kalaProNav { display:flex; flex-direction:column; gap:2px; padding:8px 10px; border-bottom:1px solid rgba(255,255,255,.08); }
-  .kala-nav-btn { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border-radius:10px; font-size:13px; color:#d4d4d8; background:transparent; border:0; cursor:pointer; text-align:left; }
-  .kala-nav-btn:hover, .kala-nav-btn.is-active { background:rgba(255,255,255,.08); color:#fff; }
-  #kalaProDock { margin-top:auto; padding:10px; border-top:1px solid rgba(255,255,255,.08); display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .kala-profile-chip { display:flex; align-items:center; gap:9px; min-width:0; }
-  .kala-avatar { width:28px; height:28px; border-radius:999px; background:#27272a; border:1px solid rgba(255,255,255,.14); display:grid; place-items:center; font-size:12px; font-weight:600; color:#fff; flex-shrink:0; }
-  .kala-pdf-btn { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:8px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04); color:#e4e4e7; font-size:11px; cursor:pointer; margin-left:6px; }
-  .kala-pdf-btn:hover { background:rgba(255,255,255,.12); }
-  #kalaProDrawer { position:fixed; inset:0; z-index:60; display:none; background:rgba(0,0,0,.65); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px; }
-  #kalaProDrawer.open { display:flex; }
-  .kala-drawer-card { width:min(680px,100%); max-height:80vh; overflow:auto; border-radius:16px; background:#14151a; border:1px solid rgba(255,255,255,.12); padding:20px; color:#f4f4f5; }
-  @media print {
-    aside, header, form, #kalaProDrawer, .kala-pdf-btn, [id^="kalaTop"] { display:none !important; }
-    body, main { background:#fff !important; color:#000 !important; }
-  }
-</style>
-<div id="kalaProDrawer" role="dialog" aria-modal="true">
-  <div class="kala-drawer-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <strong id="kalaDrawerTitle" style="font-size:16px;">Kala</strong>
-      <button type="button" id="kalaDrawerClose" class="kala-nav-btn" style="width:auto;padding:6px 10px;">Close</button>
-    </div>
-    <div id="kalaDrawerBody" style="font-size:13px;line-height:1.6;color:#d4d4d8;"></div>
-  </div>
-</div>
-<script>
-(function() {
-  function openDrawer(title, html) {
-    var d = document.getElementById("kalaProDrawer");
-    var t = document.getElementById("kalaDrawerTitle");
-    var b = document.getElementById("kalaDrawerBody");
-    if (!d || !t || !b) return;
-    t.textContent = title;
-    b.innerHTML = html;
-    d.classList.add("open");
-  }
-
-  function mountSidebarPro() {
-    var aside = document.querySelector("aside");
-    if (!aside) return;
-
-    if (!document.getElementById("kalaProNav")) {
-      var nav = document.createElement("div");
-      nav.id = "kalaProNav";
-      var tabs = [
-        ["Library", "Saved prompts, research sources, and exported notes live here."],
-        ["Images", "Image studio hook: connect a Worker image endpoint to generate visuals."],
-        ["Scheduled", "Recurring prompts & digests: wire a Cron Trigger on Cloudflare Workers."],
-        ["Notebooks", "Project notebooks for Muted Aero, MOONROOT, and research threads."],
-        ["More", "Labs, custom instructions, and model routing preferences."]
-      ];
-      tabs.forEach(function(item) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "kala-nav-btn";
-        btn.textContent = item[0];
-        btn.addEventListener("click", function() {
-          aside.querySelectorAll(".kala-nav-btn").forEach(function(x){ x.classList.remove("is-active"); });
-          btn.classList.add("is-active");
-          var extra = "";
-          if (item[0] === "Notebooks") {
-            var notes = JSON.parse(localStorage.getItem("kala_notebooks_v1") || "[]");
-            extra = '<div style="margin-top:12px;display:flex;gap:8px;"><input id="kalaNoteInput" placeholder="New notebook title..." style="flex:1;padding:8px 10px;border-radius:8px;background:#0c0d10;border:1px solid rgba(255,255,255,.15);color:#fff;"><button id="kalaNoteAdd" class="kala-pdf-btn">Add</button></div><ul style="margin-top:12px;padding-left:18px;">' + notes.map(function(n){ return "<li>" + n + "</li>"; }).join("") + "</ul>";
-          }
-          openDrawer(item[0], "<p>" + item[1] + "</p>" + extra);
-          var addBtn = document.getElementById("kalaNoteAdd");
-          if (addBtn) {
-            addBtn.onclick = function() {
-              var inp = document.getElementById("kalaNoteInput");
-              var val = (inp && inp.value || "").trim();
-              if (!val) return;
-              var cur = JSON.parse(localStorage.getItem("kala_notebooks_v1") || "[]");
-              cur.unshift(val);
-              localStorage.setItem("kala_notebooks_v1", JSON.stringify(cur.slice(0, 30)));
-              btn.click();
-            };
-          }
-        });
-        nav.appendChild(btn);
-      });
-      var anchor = aside.querySelector("button");
-      if (anchor && anchor.parentElement) anchor.parentElement.insertAdjacentElement("afterend", nav);
-      else aside.prepend(nav);
-    }
-
-    if (!document.getElementById("kalaProDock")) {
-      var auth = (typeof window.getKalaAuth === "function" && window.getKalaAuth()) || null;
-      var label = (auth && auth.email) ? auth.email.split("@")[0] : "Ravichandra";
-      var dock = document.createElement("div");
-      dock.id = "kalaProDock";
-      dock.innerHTML =
-        '<div class="kala-profile-chip"><div class="kala-avatar">' + label.charAt(0).toUpperCase() + '</div><span style="font-size:13px;color:#e4e4e7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + label + '</span></div>' +
-        '<button type="button" id="kalaDockSettingsBtn" class="kala-pdf-btn" title="Settings">⚙ Settings</button>';
-      aside.appendChild(dock);
-      document.getElementById("kalaDockSettingsBtn").addEventListener("click", function() {
-        var origSettings = Array.from(document.querySelectorAll("header button, nav button")).find(function(b){ return /settings/i.test(b.textContent || ""); });
-        if (origSettings) origSettings.click();
-      });
-    }
-  }
-
-  function attachPdfButtons() {
-    document.querySelectorAll("button").forEach(function(btn) {
-      if (/read aloud/i.test(btn.textContent || "")) {
-        var parent = btn.parentElement;
-        if (parent && !parent.querySelector(".kala-pdf-btn")) {
-          var pdfBtn = document.createElement("button");
-          pdfBtn.type = "button";
-          pdfBtn.className = "kala-pdf-btn";
-          pdfBtn.textContent = "Convert to PDF";
-          pdfBtn.addEventListener("click", function() { window.print(); });
-          parent.appendChild(pdfBtn);
-        }
-      }
-    });
-  }
-
-  function hideFloatingPdfBadge() {
-    document.querySelectorAll("a, button, div").forEach(function(el) {
-      if (el.id === "kalaProDrawer" || el.closest("#kalaProDrawer")) return;
-      var cs = getComputedStyle(el);
-      var r = el.getBoundingClientRect();
-      if (cs.position === "fixed" && r.right > window.innerWidth - 90 && r.bottom > window.innerHeight - 90 && r.width < 90 && r.height < 90) {
-        el.style.display = "none";
-      }
-    });
-  }
-
-  document.getElementById("kalaDrawerClose").addEventListener("click", function() {
-    document.getElementById("kalaProDrawer").classList.remove("open");
-  });
-  document.getElementById("kalaProDrawer").addEventListener("click", function(e) {
-    if (e.target.id === "kalaProDrawer") e.currentTarget.classList.remove("open");
-  });
-
-  setInterval(function() { mountSidebarPro(); attachPdfButtons(); hideFloatingPdfBadge(); }, 1200);
-  window.addEventListener("DOMContentLoaded", function() { mountSidebarPro(); attachPdfButtons(); hideFloatingPdfBadge(); });
-})();
-</script><!-- /kala-pro-ui -->
 </body>
 </html>
 
