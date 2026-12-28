@@ -433,3 +433,51 @@ window.kalaOpenExternalAuthUrl = function (url) {
   window.open(url, "_blank", "noopener,noreferrer");
   return Promise.resolve();
 };
+
+// --- Standalone Android native Google Sign-In (Credential Manager / Capacitor plugin) ---
+(function () {
+  var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
+  var WORKER_BASE = "https://kala-ai.ravichandrasr091.workers.dev";
+
+  function isNativeApp() {
+    var cap = window.Capacitor;
+    return Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+  }
+
+  function completeNativeToken(idToken) {
+    if (!idToken) throw new Error("Google did not return an ID token.");
+    try { localStorage.setItem("kala_google_id_token", idToken); } catch (_) {}
+    if (typeof window.kalaVerifyGoogleToken === "function") {
+      return Promise.resolve(window.kalaVerifyGoogleToken(idToken));
+    }
+    return fetch(WORKER_BASE + "/v1/auth/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_token: idToken })
+    }).then(function (r) { return r.json(); });
+  }
+
+  var origStart = window.kalaStartGoogleSignIn;
+  window.kalaStartGoogleSignIn = async function () {
+    if (!isNativeApp()) {
+      if (typeof origStart === "function") return origStart.apply(this, arguments);
+      return;
+    }
+    var plugins = (window.Capacitor && window.Capacitor.Plugins) || {};
+    var nativeAuth = plugins.GoogleSignIn || plugins.SocialLogin;
+    if (!nativeAuth) {
+      throw new Error("Native Google Sign-In plugin is missing in this APK build.");
+    }
+    if (typeof nativeAuth.initialize === "function") {
+      await nativeAuth.initialize({
+        clientId: CLIENT_ID,
+        serverClientId: CLIENT_ID
+      });
+    }
+    var result = typeof nativeAuth.signIn === "function"
+      ? await nativeAuth.signIn()
+      : await nativeAuth.login({ provider: "google", options: {} });
+    var token = (result && (result.idToken || result.credential || (result.data && result.data.idToken))) || "";
+    return completeNativeToken(token);
+  };
+})();
