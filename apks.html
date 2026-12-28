@@ -1,0 +1,86 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kala — APK Releases</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:#0b0d11; color:#f3f4f6; }
+    .wrap { max-width:960px; margin:32px auto; padding:0 20px; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+    .title { font-size:22px; font-weight:600; }
+    .sub { font-size:13px; color:#9ca3af; margin-top:4px; }
+    a.btn { padding:8px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.14); background:#131720; color:#f3f4f6; text-decoration:none; font-size:13px; }
+    a.primary { background:#2563eb; border-color:#3b82f6; }
+    .card { background:#11151d; border:1px solid rgba(255,255,255,0.1); border-radius:14px; overflow:hidden; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:12px 14px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.06); }
+    th { color:#9ca3af; font-weight:500; background:rgba(255,255,255,0.02); }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; background:rgba(37,99,235,0.2); color:#93c5fd; border:1px solid rgba(59,130,246,0.35); }
+    .sha { font-family:ui-monospace,Consolas,monospace; font-size:11px; color:#9ca3af; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="title">Kala APK Releases</div>
+        <div class="sub" id="meta">Loading versions...</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" id="latestBtn" href="#">Download Latest</a>
+        <a class="btn primary" href="./">Back to Kala</a>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Notes</th>
+            <th>Size</th>
+            <th>SHA-256</th>
+            <th>Released</th>
+            <th>Download</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    (async function () {
+      const meta = document.getElementById("meta");
+      const rows = document.getElementById("rows");
+      const latestBtn = document.getElementById("latestBtn");
+      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      try {
+        const res = await fetch("releases/manifest.json?t=" + Date.now());
+        const data = await res.json();
+        const list = Array.isArray(data.releases) ? data.releases : [];
+        meta.textContent = list.length + " build(s) available • " + (data.package || "app.kala.ai");
+        if (!list.length) {
+          rows.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#9ca3af;">No APK versions uploaded yet.</td></tr>';
+          latestBtn.style.display = "none";
+          return;
+        }
+        latestBtn.href = list[0].url;
+        latestBtn.textContent = "Download " + list[0].version;
+        rows.innerHTML = list.map((r, i) =>
+          '<tr>' +
+            '<td><strong>' + esc(r.version) + '</strong> ' + (i === 0 ? '<span class="badge">Latest</span>' : '') + '</td>' +
+            '<td>' + esc(r.notes || "Release build") + '</td>' +
+            '<td style="color:#9ca3af;">' + esc(r.sizeMB || "-") + ' MB</td>' +
+            '<td class="sha" title="' + esc(r.sha256 || "") + '">' + esc(r.sha256 || "-") + '</td>' +
+            '<td style="color:#9ca3af;">' + esc(r.releasedAt ? new Date(r.releasedAt).toLocaleDateString() : "-") + '</td>' +
+            '<td><a class="btn" href="' + esc(r.url) + '" download>APK</a></td>' +
+          '</tr>'
+        ).join("");
+      } catch (e) {
+        meta.textContent = "Failed to load releases/manifest.json";
+      }
+    })();
+  </script>
+</body>
+</html>
