@@ -16,12 +16,14 @@
       padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.14);
       background:#131720; color:#f3f4f6; font-size:13px; text-decoration:none; cursor:pointer;
     }
-    button.primary { background:#2563eb; border-color:#3b82f6; }
+    button.primary, a.primary { background:#2563eb; border-color:#3b82f6; }
     .card { background:#11151d; border:1px solid rgba(255,255,255,0.1); border-radius:14px; overflow:hidden; }
     table { width:100%; border-collapse:collapse; font-size:13px; }
     th, td { padding:11px 14px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.06); }
     th { color:#9ca3af; font-weight:500; background:rgba(255,255,255,0.02); }
-    .denied { max-width:520px; margin:80px auto; padding:28px; border-radius:14px; background:#11151d; border:1px solid rgba(239,68,68,0.35); text-align:center; }
+    .gate { max-width:440px; margin:80px auto; padding:28px; border-radius:14px; background:#11151d; border:1px solid rgba(255,255,255,0.12); text-align:center; }
+    .gate input { width:100%; box-sizing:border-box; margin:12px 0; }
+    .err { color:#f87171; font-size:12px; min-height:16px; margin-bottom:8px; }
   </style>
 </head>
 <body>
@@ -34,34 +36,68 @@
       const app = document.getElementById("app");
 
       function getCurrentUser() {
-  const admin = "ravichandrasr091@gmail.com".toLowerCase();
-  for (const st of [window.localStorage, window.sessionStorage]) {
-    if (!st) continue;
-    for (let i = 0; i < st.length; i++) {
-      const k = st.key(i);
-      const raw = st.getItem(k) || "";
-      if (raw.toLowerCase().includes(admin)) {
-        try {
-          const parsed = JSON.parse(raw);
-          const email = (parsed?.email || parsed?.user?.email || admin).toLowerCase();
-          const name = parsed?.name || parsed?.user?.name || parsed?.displayName || "Ravichandra S R";
-          if (email === admin) return { email, name };
-        } catch (_) {
-          return { email: admin, name: "Ravichandra S R" };
+        for (const st of [window.localStorage, window.sessionStorage]) {
+          if (!st) continue;
+          for (let i = 0; i < st.length; i++) {
+            const k = st.key(i);
+            const raw = st.getItem(k) || "";
+            if (raw.toLowerCase().includes(ADMIN_EMAIL)) {
+              try {
+                const p = JSON.parse(raw);
+                const email = (p?.email || p?.user?.email || ADMIN_EMAIL).toLowerCase();
+                if (email === ADMIN_EMAIL) return { email, name: p?.name || p?.user?.name || "Ravichandra S R" };
+              } catch (_) {
+                return { email: ADMIN_EMAIL, name: "Ravichandra S R" };
+              }
+            }
+          }
         }
+        return null;
       }
-    }
-  }
-  return null;
-}
 
       const me = getCurrentUser();
-      if (!me || me.email !== ADMIN_EMAIL) {
-        app.innerHTML = '<div class="denied"><h2>Access Restricted</h2><p style="color:#9ca3af;">This dashboard is only available to the developer account.</p><a class="btn" href="./">Back to Kala</a></div>';
+      if (!me) {
+        app.innerHTML =
+          '<div class="gate">' +
+            '<h2>Developer Dashboard</h2>' +
+            '<p style="color:#9ca3af;font-size:13px;">Enter the authorized developer email to unlock this browser session.</p>' +
+            '<input id="devEmailInput" type="email" placeholder="you@gmail.com" autocomplete="email" />' +
+            '<div class="err" id="devErr"></div>' +
+            '<div style="display:flex;gap:8px;justify-content:center;">' +
+              '<button id="devUnlock" class="primary" type="button">Unlock</button>' +
+              '<a class="btn" href="./">Back to Kala</a>' +
+            '</div>' +
+          '</div>';
+        document.getElementById("devUnlock").onclick = () => {
+          const val = (document.getElementById("devEmailInput").value || "").trim().toLowerCase();
+          if (val !== ADMIN_EMAIL) {
+            document.getElementById("devErr").textContent = "Access Restricted: unauthorized email.";
+            return;
+          }
+          localStorage.setItem("kala_user", JSON.stringify({ email: ADMIN_EMAIL, name: "Ravichandra S R" }));
+          location.reload();
+        };
         return;
       }
 
-      app.innerHTML = '<div class="wrap"><div class="top"><div><div class="title">Developer Dashboard</div><div class="meta" id="meta">Loading users...</div></div><div class="actions"><input id="search" placeholder="Search name or email..." /><button id="exportBtn">Export CSV</button><a class="btn primary" href="./">Back to Kala</a></div></div><div class="card"><table><thead><tr><th>Name</th><th>Email</th><th>Provider</th><th>Last Login</th></tr></thead><tbody id="rows"></tbody></table></div></div>';
+      app.innerHTML =
+        '<div class="wrap">' +
+          '<div class="top">' +
+            '<div><div class="title">Developer Dashboard</div><div class="meta" id="meta">Loading users...</div></div>' +
+            '<div class="actions">' +
+              '<input id="search" placeholder="Search name or email..." />' +
+              '<button id="exportBtn">Export CSV</button>' +
+              '<button id="lockBtn">Lock</button>' +
+              '<a class="btn primary" href="./">Back to Kala</a>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card"><table><thead><tr><th>Name</th><th>Email</th><th>Provider</th><th>Last Login</th></tr></thead><tbody id="rows"></tbody></table></div>' +
+        '</div>';
+
+      document.getElementById("lockBtn").onclick = () => {
+        localStorage.removeItem("kala_user");
+        location.reload();
+      };
 
       let users = [];
       let source = "local";
