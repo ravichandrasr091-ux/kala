@@ -587,72 +587,7 @@
   }
   function artifactDocument(source, language) {
     const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`;
-    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style></head><body>${content}<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-window.KALA_SUPABASE_URL  = "https://kaptosqdqikdsyhafoua.supabase.co";
-window.KALA_SUPABASE_ANON = "sb_publishable_Cf21q0QDJPrkRtT4UxXvOg_UuM0dsrx";
-window.kalaSupabase = window.supabase
-  ? window.supabase.createClient(window.KALA_SUPABASE_URL, window.KALA_SUPABASE_ANON)
-  : null;
-
-async function kalaUpdatePassword() {
-  const p1 = (document.getElementById("ksNewPassword")?.value || "").trim();
-  const p2 = (document.getElementById("ksConfirmPassword")?.value || "").trim();
-  const msg = document.getElementById("ksPassMsg");
-  const setMsg = (t, isErr) => {
-    if (!msg) return;
-    msg.textContent = t;
-    msg.className = "text-[11px] " + (isErr ? "text-rose-300" : "text-emerald-300");
-  };
-  if (p1.length < 6) return setMsg("Password must be at least 6 characters.", true);
-  if (p1 !== p2) return setMsg("Passwords do not match.", true);
-  if (!window.kalaSupabase) return setMsg("Supabase client failed to load.", true);
-  try {
-    const { error } = await window.kalaSupabase.auth.updateUser({ password: p1 });
-    if (error) return setMsg(error.message, true);
-    document.getElementById("ksNewPassword").value = "";
-    document.getElementById("ksConfirmPassword").value = "";
-    setMsg("Password updated.", false);
-  } catch (e) {
-    setMsg(e?.message || "Failed to update password.", true);
-  }
-}
-
-async function kalaSupabaseEmailAuth(mode) {
-  const email = (document.getElementById("kalaAuthEmail")?.value || "").trim();
-  const password = (document.getElementById("kalaAuthPassword")?.value || "").trim();
-  const hint = document.getElementById("kalaAuthHint");
-  const setHint = (t, isErr) => {
-    if (!hint) return;
-    hint.textContent = t;
-    hint.className = "text-[11px] text-center min-h-[14px] " + (isErr ? "text-rose-300" : "text-emerald-300");
-  };
-  if (!email) return setHint("Enter your email first.", true);
-  if (!window.kalaSupabase) return setHint("Supabase client failed to load.", true);
-
-  try {
-    if (mode === "reset") {
-      const { error } = await window.kalaSupabase.auth.resetPasswordForEmail(email, {
-        redirectTo: "https://ravichandrasr091-ux.github.io/kala/"
-      });
-      if (error) return setHint(error.message, true);
-      return setHint("Password reset email sent to " + email + ".", false);
-    }
-    if (password.length < 6) return setHint("Password must be at least 6 characters.", true);
-
-    const res = mode === "signup"
-      ? await window.kalaSupabase.auth.signUp({ email, password })
-      : await window.kalaSupabase.auth.signInWithPassword({ email, password });
-
-    if (res.error) return setHint(res.error.message, true);
-    setHint(mode === "signup" ? "Account created! Check email if confirmation is enabled." : "Signed in!", false);
-    if (res.data?.session && typeof closeKalaAuthModal === "function") closeKalaAuthModal();
-  } catch (e) {
-    setHint(e?.message || "Authentication failed.", true);
-  }
-}
-</script>
-</body></html>`;
+    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style></head><body>${content}</body></html>`;
     if (language === "svg") {
       const sourceUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
       return shell(`<img alt="SVG artifact preview" style="display:block;max-width:100%;max-height:calc(100vh - 48px);margin:auto" src="${escapeHtml(sourceUrl)}">`);
