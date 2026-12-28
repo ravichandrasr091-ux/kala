@@ -101,13 +101,14 @@ jobs:
           JSON
 
           cd "$CAP_DIR"
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --legacy-peer-deps
           npx cap add android
           npx cap sync android
-          printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          printf "sdk.dir=%s\n" "$SDK_DIR" > android/local.properties
 
           cd android
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           echo "=== DEBUG APK SHA-1 (add to Google Cloud Android OAuth Client) ==="
