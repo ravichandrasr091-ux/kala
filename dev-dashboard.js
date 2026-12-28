@@ -4,29 +4,26 @@
     const LOG_KEY = "kala_dev_users_local_v1";
 
     function getCurrentUser() {
-      const readers = [
-        () => JSON.parse(localStorage.getItem("kala_user") || "null"),
-        () => JSON.parse(localStorage.getItem("user") || "null"),
-        () => window.__kalaUser || null,
-        () => {
-          const email = localStorage.getItem("kala_email") || localStorage.getItem("user_email") || "";
-          const name = localStorage.getItem("kala_name") || localStorage.getItem("user_name") || "";
-          return email ? { email, name } : null;
-        }
-      ];
-      for (const read of readers) {
+  const admin = "ravichandrasr091@gmail.com".toLowerCase();
+  for (const st of [window.localStorage, window.sessionStorage]) {
+    if (!st) continue;
+    for (let i = 0; i < st.length; i++) {
+      const k = st.key(i);
+      const raw = st.getItem(k) || "";
+      if (raw.toLowerCase().includes(admin)) {
         try {
-          const u = read();
-          if (u && (u.email || u.user_email)) {
-            return {
-              email: String(u.email || u.user_email).trim().toLowerCase(),
-              name: String(u.name || u.full_name || u.displayName || "").trim()
-            };
-          }
-        } catch (_) {}
+          const parsed = JSON.parse(raw);
+          const email = (parsed?.email || parsed?.user?.email || admin).toLowerCase();
+          const name = parsed?.name || parsed?.user?.name || parsed?.displayName || "Ravichandra S R";
+          if (email === admin) return { email, name };
+        } catch (_) {
+          return { email: admin, name: "Ravichandra S R" };
+        }
       }
-      return null;
     }
+  }
+  return null;
+}
 
     function recordLocalUser(user) {
       if (!user || !user.email) return;
