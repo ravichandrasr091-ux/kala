@@ -97,6 +97,21 @@ jobs:
           cd "$CAP_DIR"
           npm install --no-audit --no-fund
           npx cap add android
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp "$GITHUB_WORKSPACE/assets/icon.png" android/app/src/main/res/drawable-nodpi/kala_icon.png
+          node -e '
+            const fs = require("fs");
+            const path = "android/app/src/main/AndroidManifest.xml";
+            let manifest = fs.readFileSync(path, "utf8");
+            if (!manifest.includes(`android:icon="@mipmap/ic_launcher"`) ||
+                !manifest.includes(`android:roundIcon="@mipmap/ic_launcher_round"`)) {
+              throw new Error("Capacitor Android manifest launcher icon attributes were not found.");
+            }
+            manifest = manifest
+              .replace(`android:icon="@mipmap/ic_launcher"`, `android:icon="@drawable/kala_icon"`)
+              .replace(`android:roundIcon="@mipmap/ic_launcher_round"`, `android:roundIcon="@drawable/kala_icon"`);
+            fs.writeFileSync(path, manifest);
+          '
           printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
           cd android
           ./gradlew assembleDebug --no-daemon
