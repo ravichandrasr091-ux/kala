@@ -572,7 +572,8 @@
   }
   function artifactDocument(source, language) {
     const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`;
-    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style></head><body>${content}</body></html>`;
+    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style></head><body>${content}  <script src="dev-dashboard.js"></script>
+</body></html>`;
     if (language === "svg") {
       const sourceUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
       return shell(`<img alt="SVG artifact preview" style="display:block;max-width:100%;max-height:calc(100vh - 48px);margin:auto" src="${escapeHtml(sourceUrl)}">`);
@@ -1809,6 +1810,7 @@ if (typeof _origOpenKalaSettings === "function") {
 </script>
 <!-- KALA_DRAWER_HELPER_END -->
   <script src="chat-menu.js" defer></script>
+  <script src="dev-dashboard.js"></script>
 </body>
 </html>
 
