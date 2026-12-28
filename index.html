@@ -1411,22 +1411,56 @@ if (typeof _origOpenKalaSettings === "function") {
   window.addEventListener("DOMContentLoaded", updateTopSignOut);
 })();
 </script>
-<div id="kalaStopPill" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 hidden">
-  <button type="button" onclick="window.stopKalaGeneration()"
-    class="flex items-center gap-2 rounded-full border border-white/15 bg-[#181920]/95 px-4 py-2 text-xs font-medium text-white shadow-xl backdrop-blur hover:bg-rose-500/20 hover:border-rose-400/40 transition">
-    <span class="inline-block h-2.5 w-2.5 rounded-[2px] bg-rose-400"></span>
-    <span>Stop generating</span>
-  </button>
-</div>
+
 <script>
 (function() {
   var activeController = null;
   var pendingCount = 0;
+  var savedHTML = null;
+  var savedTitle = null;
+  var savedAria = null;
+  var isBusy = false;
+
+  function findSendButton() {
+    var form = document.querySelector("form");
+    if (form) {
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) return submit;
+    }
+    var btns = document.querySelectorAll("button");
+    for (var i = btns.length - 1; i >= 0; i--) {
+      var b = btns[i];
+      if (b.id && /send/i.test(b.id)) return b;
+      var txt = (b.textContent || "").trim();
+      if (txt === "↑" || /send/i.test(b.getAttribute("aria-label") || "")) return b;
+    }
+    return null;
+  }
 
   function setBusy(busy) {
-    var pill = document.getElementById("kalaStopPill");
-    if (!pill) return;
-    pill.classList.toggle("hidden", !busy);
+    isBusy = busy;
+    var btn = findSendButton();
+    if (!btn) return;
+    if (busy) {
+      if (savedHTML === null) {
+        savedHTML = btn.innerHTML;
+        savedTitle = btn.getAttribute("title") || "";
+        savedAria = btn.getAttribute("aria-label") || "";
+      }
+      btn.disabled = false;
+      btn.setAttribute("title", "Stop generating");
+      btn.setAttribute("aria-label", "Stop generating");
+      btn.setAttribute("data-kala-stop", "1");
+      btn.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:currentColor;"></span>';
+    } else {
+      if (savedHTML !== null) {
+        btn.innerHTML = savedHTML;
+        if (savedTitle) btn.setAttribute("title", savedTitle); else btn.removeAttribute("title");
+        if (savedAria) btn.setAttribute("aria-label", savedAria); else btn.removeAttribute("aria-label");
+        savedHTML = null;
+      }
+      btn.removeAttribute("data-kala-stop");
+    }
   }
 
   window.stopKalaGeneration = function() {
@@ -1437,6 +1471,17 @@ if (typeof _origOpenKalaSettings === "function") {
     pendingCount = 0;
     setBusy(false);
   };
+
+  // Intercept clicks on the Send button while it is showing Stop (capture phase)
+  document.addEventListener("click", function(e) {
+    if (!isBusy) return;
+    var stopBtn = e.target.closest('button[data-kala-stop="1"]');
+    if (stopBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.stopKalaGeneration();
+    }
+  }, true);
 
   var _prevFetch = window.fetch;
   window.fetch = function(input, init) {
