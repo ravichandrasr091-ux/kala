@@ -12,6 +12,30 @@
   const style = document.createElement("style");
   style.id = "kala-chat-menu-style";
   style.textContent = `
+    /* Hide orphan green dot above sidebar footer */
+    .kala-dot-hidden { display: none !important; width: 0 !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
+
+    /* Polish top Kala header & thinking indicator to match Gemini */
+    #mainHeader, header {
+      background: rgba(19, 19, 20, 0.92) !important;
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    }
+    #mainHeader [class*="dot"],
+    #mainHeader span[class*="rounded-full"],
+    header [class*="dot"],
+    header span[class*="rounded-full"],
+    .kala-thinking-row [class*="dot"],
+    .kala-thinking-row span[class*="rounded-full"] {
+      display: none !important;
+    }
+
+    /* Polish bottom composer bar */
+    #composerBar, form:has(textarea) {
+      background: #1e1f22 !important;
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+    }
     .kala-sync-hidden { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
     #rail { display: flex !important; flex-direction: column !important; font-size: 13px !important; }
     .kala-top-nav-block { padding: 4px 8px !important; border-bottom: 1px solid rgba(255,255,255,0.08) !important; margin-bottom: 4px !important; }
@@ -140,8 +164,50 @@
     return { sec, pinnedList: document.getElementById("kalaPinnedList") };
   }
 
+  function hideOrphanDots() {
+    const rail = document.getElementById("rail") || document.querySelector("aside");
+    const historyList = document.getElementById("historyList");
+    const pinnedSec = document.getElementById("kalaPinnedSection");
+
+    if (rail) {
+      const footerCandidate = rail.lastElementChild;
+      const beforeFooter = footerCandidate && footerCandidate.previousElementSibling;
+      [beforeFooter, ...Array.from(rail.querySelectorAll("div, span, button, a"))].forEach((el) => {
+        if (!el || el === rail || el === historyList || el === pinnedSec) return;
+        if (historyList && (el.contains(historyList) || historyList.contains(el))) return;
+        if (pinnedSec && (el.contains(pinnedSec) || pinnedSec.contains(el))) return;
+        const rect = el.getBoundingClientRect();
+        const txt = (el.textContent || "").replace(/[\s•·]+/g, "").toLowerCase();
+        const isTinyDot = rect.width > 0 && rect.width <= 24 && rect.height > 0 && rect.height <= 24;
+        const bg = getComputedStyle(el).backgroundColor || "";
+        const isGreenish = /rgb\(?\s*(0|16|22|34|52|74)\s*,\s*(16[0-9]|18[0-9]|19[0-9]|20[0-9]|21[0-9]|22[0-9]|158)\s*,/.test(bg);
+        if ((txt === "" && isTinyDot && (isGreenish || el.parentElement === beforeFooter)) || txt === "sync") {
+          const target = (el.parentElement && el.parentElement !== rail && el.parentElement.getBoundingClientRect().height <= 56 && (el.parentElement.textContent || "").trim() === "")
+            ? el.parentElement
+            : el;
+          target.classList.add("kala-dot-hidden");
+          target.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+
+    document.querySelectorAll("header, #mainHeader, main").forEach((scope) => {
+      scope.querySelectorAll("span, div").forEach((el) => {
+        if (el.closest("#historyList, #kalaPinnedSection, #kalaPinnedList")) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width >= 5 && rect.width <= 14 && rect.height >= 5 && rect.height <= 14 && el.children.length === 0 && !(el.textContent || "").trim()) {
+          const radius = getComputedStyle(el).borderRadius || "";
+          if (radius.includes("50%") || radius.includes("9999") || el.className.includes("rounded-full")) {
+            el.classList.add("kala-dot-hidden");
+            el.style.setProperty("display", "none", "important");
+          }
+        }
+      });
+    });
+  }
   function decorateRows() {
     hideSyncRow();
+    hideOrphanDots();
     moveNavAboveRecentOnce();
     const historyList = document.getElementById("historyList");
     if (!historyList) return;
