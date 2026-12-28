@@ -4,6 +4,7 @@
   let popover = null;
   let openForId = null;
   let activeModal = null;
+  let layoutMoved = false;
 
   const oldStyle = document.getElementById("kala-chat-menu-style");
   if (oldStyle) oldStyle.remove();
@@ -11,32 +12,124 @@
   const style = document.createElement("style");
   style.id = "kala-chat-menu-style";
   style.textContent = `
+    /* Compact Gemini-style sidebar */
+    #rail {
+      display: flex !important;
+      flex-direction: column !important;
+      font-size: 13px !important;
+    }
+    /* Make New chat button compact */
+    #rail button, #rail a {
+      font-size: 13px;
+    }
+    /* Compact Library / Images / Scheduled / Notebooks block */
+    .kala-top-nav-block {
+      padding: 4px 8px !important;
+      border-top: 0 !important;
+      border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+      margin-bottom: 4px !important;
+    }
+    .kala-top-nav-block a,
+    .kala-top-nav-block button {
+      min-height: 32px !important;
+      height: 32px !important;
+      padding: 0 10px !important;
+      font-size: 13px !important;
+      border-radius: 9px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+    }
+    /* Compact Recent label */
+    .kala-recent-label {
+      padding: 8px 14px 4px !important;
+      font-size: 11px !important;
+      font-weight: 500 !important;
+      color: #9ca3af !important;
+      letter-spacing: 0.02em;
+    }
+    /* Compact chat history rows */
+    #historyList {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      overflow-y: auto !important;
+      padding: 0 8px 8px !important;
+    }
+    #historyList > div,
+    #historyList .kala-chat-row {
+      min-height: 34px !important;
+      height: 34px !important;
+      padding: 0 8px 0 10px !important;
+      margin-bottom: 1px !important;
+      border-radius: 9px !important;
+      font-size: 13px !important;
+      line-height: 1.25 !important;
+      position: relative;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 6px;
+    }
+    #historyList .kala-chat-row .kala-chat-title {
+      font-size: 13px !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     #historyList .kala-inline-del { display: none !important; }
     #historyList .kala-chat-row.is-unread .kala-chat-title::before {
       content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
       background: #60a5fa; margin-right: 6px; vertical-align: middle;
     }
     .kala-chat-menu-btn {
-      flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px; border: 0;
+      flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; border: 0;
       background: transparent; color: #9ca3af; cursor: pointer; display: grid; place-items: center;
-      position: relative; z-index: 20;
+      position: relative; z-index: 20; font-size: 15px; line-height: 1;
     }
     .kala-chat-menu-btn:hover, .kala-chat-menu-btn[aria-expanded="true"] {
       background: rgba(255,255,255,0.12); color: #fff;
     }
+
+    /* Mobile comfort & clean drawer sizing */
+    @media (max-width: 768px) {
+      #rail {
+        width: min(82vw, 300px) !important;
+        max-width: 82vw !important;
+      }
+      .kala-top-nav-block a,
+      .kala-top-nav-block button {
+        min-height: 38px !important;
+        height: 38px !important;
+        font-size: 13.5px !important;
+      }
+      #historyList > div,
+      #historyList .kala-chat-row {
+        min-height: 40px !important;
+        height: 40px !important;
+        font-size: 13.5px !important;
+      }
+      .kala-chat-menu-btn {
+        width: 30px;
+        height: 30px;
+      }
+    }
+
+    /* Popover menu (Gemini-style) */
     .kala-chat-popover {
-      position: fixed; z-index: 99999; min-width: 210px; padding: 6px; border-radius: 14px;
+      position: fixed; z-index: 99999; min-width: 206px; padding: 6px; border-radius: 14px;
       background: #1e1f22; border: 1px solid rgba(255,255,255,0.12);
       box-shadow: 0 14px 36px rgba(0,0,0,0.65); font-family: inherit;
     }
     .kala-chat-popover button {
-      width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-      border: 0; border-radius: 10px; background: transparent; color: #e5e7eb;
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 11px;
+      border: 0; border-radius: 9px; background: transparent; color: #e5e7eb;
       font-size: 13px; text-align: left; cursor: pointer; line-height: 1.2;
     }
     .kala-chat-popover button:hover { background: rgba(255,255,255,0.09); }
-    .kala-chat-popover button svg { width: 16px; height: 16px; flex: 0 0 16px; opacity: 0.9; }
+    .kala-chat-popover button svg { width: 15px; height: 15px; flex: 0 0 15px; opacity: 0.9; }
     .kala-chat-popover button.danger { color: #f87171; }
+
+    /* Toast & in-app modals */
     .kala-toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100001;
       background: #1f242d; color: #f3f4f6; border: 1px solid rgba(255,255,255,0.16);
@@ -47,7 +140,7 @@
       background: rgba(0,0,0,0.62); backdrop-filter: blur(4px); padding: 16px;
     }
     .kala-modal-card {
-      width: 100%; max-width: 400px; border-radius: 18px; padding: 20px;
+      width: 100%; max-width: 390px; border-radius: 18px; padding: 20px;
       background: #1e1f22; border: 1px solid rgba(255,255,255,0.14);
       box-shadow: 0 20px 50px rgba(0,0,0,0.7); color: #f3f4f6; font-family: inherit;
     }
@@ -77,6 +170,27 @@
     notebook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
     del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
   };
+
+  function moveNavAboveRecentOnce() {
+    if (layoutMoved) return;
+    const rail = document.getElementById("rail") || document.querySelector("aside");
+    const historyList = document.getElementById("historyList");
+    if (!rail || !historyList) return;
+
+    const children = Array.from(rail.children);
+    const recentLabel = children.find((el) => /^Recent$/i.test((el.textContent || "").trim()));
+    const navBlock = children.find((el) => {
+      const txt = el.textContent || "";
+      return el !== historyList && !el.contains(historyList) && /\bLibrary\b/i.test(txt) && /\bImages\b/i.test(txt);
+    });
+
+    if (recentLabel) recentLabel.classList.add("kala-recent-label");
+    if (navBlock && recentLabel && navBlock !== recentLabel) {
+      navBlock.classList.add("kala-top-nav-block");
+      rail.insertBefore(navBlock, recentLabel);
+      layoutMoved = true;
+    }
+  }
 
   function loadMeta() {
     try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); } catch (_) { return {}; }
@@ -202,7 +316,7 @@
     const pop = document.createElement("div");
     pop.className = "kala-chat-popover";
     const preferredLeft = rect.right + 8;
-    const left = preferredLeft + 220 < window.innerWidth ? preferredLeft : Math.max(8, rect.left - 218);
+    const left = preferredLeft + 215 < window.innerWidth ? preferredLeft : Math.max(8, rect.left - 214);
     const top = Math.min(window.innerHeight - 280, Math.max(8, rect.top));
     pop.style.left = left + "px";
     pop.style.top = top + "px";
@@ -331,6 +445,7 @@
   });
 
   function init() {
+    moveNavAboveRecentOnce();
     decorateRows();
     const list = document.getElementById("historyList");
     if (list) {
