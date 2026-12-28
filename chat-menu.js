@@ -4,7 +4,7 @@
   let popover = null;
   let openForId = null;
   let activeModal = null;
-  let isEnhancing = false;
+  let layoutMoved = false;
 
   const oldStyle = document.getElementById("kala-chat-menu-style");
   if (oldStyle) oldStyle.remove();
@@ -12,364 +12,352 @@
   const style = document.createElement("style");
   style.id = "kala-chat-menu-style";
   style.textContent = `
-    #historyList { display: block !important; visibility: visible !important; opacity: 1 !important; min-height: 48px; }
-    #historyList .kala-chat-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    #historyList .kala-chat-row.is-unread .kala-chat-title::before {
+    /* Hide orphan green dot above sidebar footer */
+    .kala-dot-hidden { display: none !important; width: 0 !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
+
+    /* Polish top Kala header & thinking indicator to match Gemini */
+    #mainHeader, header {
+      background: rgba(19, 19, 20, 0.92) !important;
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    }
+    #mainHeader [class*="dot"],
+    #mainHeader span[class*="rounded-full"],
+    header [class*="dot"],
+    header span[class*="rounded-full"],
+    .kala-thinking-row [class*="dot"],
+    .kala-thinking-row span[class*="rounded-full"] {
+      display: none !important;
+    }
+
+    #composerBar, form:has(textarea) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    .kala-sync-hidden { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+    #rail { display: flex !important; flex-direction: column !important; font-size: 13px !important; }
+    .kala-top-nav-block { padding: 4px 8px !important; border-bottom: 1px solid rgba(255,255,255,0.08) !important; margin-bottom: 4px !important; }
+    .kala-recent-label { padding: 8px 14px 4px !important; font-size: 11px !important; font-weight: 500 !important; color: #9ca3af !important; }
+    #kalaPinnedSection { display: none; margin: 2px 8px 6px; }
+    #kalaPinnedSection.has-pins { display: block; }
+    .kala-section-heading { padding: 6px 8px 4px; font-size: 11px; font-weight: 500; color: #9ca3af; }
+    #historyList { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; padding: 0 8px 8px !important; }
+    #historyList > div, #kalaPinnedList > div, .kala-chat-row {
+      min-height: 34px !important; height: 34px !important; padding: 0 8px 0 10px !important;
+      margin-bottom: 1px !important; border-radius: 9px !important; font-size: 13px !important;
+      position: relative; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px;
+    }
+    .kala-inline-del { display: none !important; }
+    .kala-chat-row.is-unread .kala-chat-title::before {
       content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
       background: #60a5fa; margin-right: 6px; vertical-align: middle;
     }
-    #historyList .kala-inline-del { display: none !important; }
     .kala-chat-menu-btn {
-      flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px; border: 0;
+      flex: 0 0 auto; width: 26px; height: 26px; border-radius: 7px; border: 0;
       background: transparent; color: #9ca3af; cursor: pointer; display: grid; place-items: center;
-      position: relative; z-index: 20;
+      position: relative; z-index: 20; font-size: 15px;
     }
-    .kala-chat-menu-btn:hover, .kala-chat-menu-btn[aria-expanded="true"] {
-      background: rgba(255,255,255,0.12); color: #fff;
-    }
+    .kala-chat-menu-btn:hover, .kala-chat-menu-btn[aria-expanded="true"] { background: rgba(255,255,255,0.12); color: #fff; }
     .kala-chat-popover {
-      position: fixed; z-index: 99999; min-width: 210px; padding: 6px; border-radius: 14px;
-      background: #1e1f22; border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: 0 14px 36px rgba(0,0,0,0.65); font-family: inherit;
+      position: fixed; z-index: 99999; min-width: 206px; padding: 6px; border-radius: 14px;
+      background: #1e1f22; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.65);
     }
     .kala-chat-popover button {
-      width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-      border: 0; border-radius: 10px; background: transparent; color: #e5e7eb;
-      font-size: 13px; text-align: left; cursor: pointer; line-height: 1.2;
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 11px;
+      border: 0; border-radius: 9px; background: transparent; color: #e5e7eb; font-size: 13px; text-align: left; cursor: pointer;
     }
     .kala-chat-popover button:hover { background: rgba(255,255,255,0.09); }
-    .kala-chat-popover button svg { width: 16px; height: 16px; flex: 0 0 16px; opacity: 0.9; }
     .kala-chat-popover button.danger { color: #f87171; }
-    .kala-section-label { font-size: 11px; color: #9ca3af; padding: 8px 10px 4px; letter-spacing: 0.02em; font-weight: 500; }
-    .kala-toast {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100001;
-      background: #1f242d; color: #f3f4f6; border: 1px solid rgba(255,255,255,0.16);
-      padding: 8px 14px; border-radius: 999px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    }
     .kala-modal-backdrop {
       position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center;
       background: rgba(0,0,0,0.62); backdrop-filter: blur(4px); padding: 16px;
     }
     .kala-modal-card {
-      width: 100%; max-width: 400px; border-radius: 18px; padding: 20px;
-      background: #1e1f22; border: 1px solid rgba(255,255,255,0.14);
-      box-shadow: 0 20px 50px rgba(0,0,0,0.7); color: #f3f4f6; font-family: inherit;
+      width: 100%; max-width: 390px; border-radius: 18px; padding: 20px;
+      background: #1e1f22; border: 1px solid rgba(255,255,255,0.14); color: #f3f4f6;
     }
     .kala-modal-title { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
-    .kala-modal-desc { font-size: 13px; color: #9ca3af; margin: 0 0 14px; line-height: 1.45; }
+    .kala-modal-desc { font-size: 13px; color: #9ca3af; margin: 0 0 14px; }
     .kala-modal-input {
       width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.16); background: #131417; color: #fff;
-      font-size: 14px; outline: none;
+      border: 1px solid rgba(255,255,255,0.16); background: #131417; color: #fff; font-size: 14px;
     }
-    .kala-modal-input:focus { border-color: #60a5fa; }
     .kala-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-    .kala-modal-btn {
-      padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
-      background: transparent; color: #e5e7eb; font-size: 13px; cursor: pointer;
-    }
+    .kala-modal-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: #e5e7eb; font-size: 13px; cursor: pointer; }
     .kala-modal-btn.primary { background: #e5e7eb; color: #111317; border-color: transparent; font-weight: 600; }
     .kala-modal-btn.danger { background: rgba(248,113,113,0.16); color: #fca5a5; border-color: rgba(248,113,113,0.35); font-weight: 600; }
+    .kala-toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100001;
+      background: #1f242d; color: #f3f4f6; border: 1px solid rgba(255,255,255,0.16); padding: 8px 14px; border-radius: 999px; font-size: 12px;
+    }
   `;
   document.head.appendChild(style);
 
-  const ICONS = {
-    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4H7v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z"/></svg>',
-    rename: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-    unread: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
-    notebook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-    del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
-  };
-
-  function loadMeta() {
-    try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); } catch (_) { return {}; }
-  }
-  function saveMeta(m) {
-    try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (_) {}
-  }
+  function loadMeta() { try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); } catch (_) { return {}; } }
+  function saveMeta(m) { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (_) {} }
   function toast(msg) {
     const t = document.createElement("div");
     t.className = "kala-toast";
     t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2200);
+    setTimeout(() => t.remove(), 2000);
   }
   function closePopover() {
     document.querySelectorAll(".kala-chat-menu-btn[aria-expanded='true']").forEach((b) => b.setAttribute("aria-expanded", "false"));
     if (popover) { popover.remove(); popover = null; openForId = null; }
   }
-  function closeModal() {
-    if (activeModal) { activeModal.remove(); activeModal = null; }
-  }
+  function closeModal() { if (activeModal) { activeModal.remove(); activeModal = null; } }
 
-  function openInputModal({ title, description, value, placeholder, confirmText, onSubmit }) {
-    closeModal();
-    const backdrop = document.createElement("div");
-    backdrop.className = "kala-modal-backdrop";
-    backdrop.innerHTML =
-      '<div class="kala-modal-card">' +
-        '<div class="kala-modal-title"></div>' +
-        '<div class="kala-modal-desc"></div>' +
-        '<input class="kala-modal-input" type="text" />' +
-        '<div class="kala-modal-actions">' +
-          '<button type="button" class="kala-modal-btn" data-cancel>Cancel</button>' +
-          '<button type="button" class="kala-modal-btn primary" data-ok></button>' +
-        '</div>' +
-      '</div>';
-    backdrop.querySelector(".kala-modal-title").textContent = title;
-    backdrop.querySelector(".kala-modal-desc").textContent = description || "";
-    const input = backdrop.querySelector(".kala-modal-input");
-    input.value = value || "";
-    input.placeholder = placeholder || "";
-    const okBtn = backdrop.querySelector("[data-ok]");
-    okBtn.textContent = confirmText || "Save";
-    const submit = () => { const next = input.value.trim(); closeModal(); if (next) onSubmit(next); };
-    backdrop.querySelector("[data-cancel]").addEventListener("click", closeModal);
-    okBtn.addEventListener("click", submit);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); submit(); }
-      if (e.key === "Escape") { e.preventDefault(); closeModal(); }
-    });
-    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
-    document.body.appendChild(backdrop);
-    activeModal = backdrop;
-    setTimeout(() => { input.focus(); input.select(); }, 20);
-  }
-
-  function openConfirmModal({ title, description, confirmText, onConfirm }) {
-    closeModal();
-    const backdrop = document.createElement("div");
-    backdrop.className = "kala-modal-backdrop";
-    backdrop.innerHTML =
-      '<div class="kala-modal-card">' +
-        '<div class="kala-modal-title"></div>' +
-        '<div class="kala-modal-desc"></div>' +
-        '<div class="kala-modal-actions">' +
-          '<button type="button" class="kala-modal-btn" data-cancel>Cancel</button>' +
-          '<button type="button" class="kala-modal-btn danger" data-ok></button>' +
-        '</div>' +
-      '</div>';
-    backdrop.querySelector(".kala-modal-title").textContent = title;
-    backdrop.querySelector(".kala-modal-desc").textContent = description || "";
-    backdrop.querySelector("[data-ok]").textContent = confirmText || "Delete";
-    backdrop.querySelector("[data-cancel]").addEventListener("click", closeModal);
-    backdrop.querySelector("[data-ok]").addEventListener("click", () => { closeModal(); onConfirm(); });
-    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
-    document.body.appendChild(backdrop);
-    activeModal = backdrop;
-  }
-
-  // Handle ⋮ clicks on pointerdown + click capture so nothing swallows or closes it first
-  function handleMenuTrigger(e) {
-    const menuBtn = e.target.closest && e.target.closest(".kala-chat-menu-btn");
-    if (!menuBtn) {
-      if (popover && !popover.contains(e.target)) closePopover();
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    const row = menuBtn.closest(".kala-chat-row");
-    if (!row) return;
-    const chatId = row.dataset.chatId;
-    if (popover && openForId === chatId) {
-      closePopover();
-      return;
-    }
-    const titleSpan = row.querySelector(".kala-chat-title") || row.querySelector("span.truncate") || row.querySelector("span");
-    const inlineDel = Array.from(row.querySelectorAll("button")).find((b) => !b.classList.contains("kala-chat-menu-btn"));
-    openPopover(menuBtn, row, chatId, titleSpan, inlineDel);
-  }
-
-  document.addEventListener("pointerdown", (e) => {
-    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) {
-      e.stopPropagation();
-    }
-  }, true);
-  document.addEventListener("click", handleMenuTrigger, true);
-
-  // Allow row click to switch active chat while keeping ⋮ isolated
-  document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) return;
-    const row = e.target.closest && e.target.closest("#historyList .kala-chat-row");
-    if (!row) return;
-    const chatId = row.dataset.chatId;
-    if (!chatId) return;
-    const m = loadMeta();
-    if (m[chatId] && m[chatId].unread) {
-      m[chatId] = { ...m[chatId], unread: false };
-      saveMeta(m);
-      row.classList.remove("is-unread");
-    }
-    setTimeout(() => {
-      if (typeof window.render === "function") {
-        try { window.render(); } catch (_) {}
+  function hideSyncRow() {
+    const rail = document.getElementById("rail") || document.querySelector("aside");
+    if (!rail) return;
+    const historyList = document.getElementById("historyList");
+    Array.from(rail.querySelectorAll("div, section, footer, button, a")).forEach((el) => {
+      if (el === rail || el.id === "historyList" || el.id === "kalaPinnedSection" || el.id === "kalaPinnedList") return;
+      if (historyList && el.contains(historyList)) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0 || rect.height > 72) return;
+      const txt = (el.textContent || "").replace(/[\s•·]+/g, " ").trim().toLowerCase();
+      if (txt === "sync") {
+        el.classList.add("kala-sync-hidden");
+        el.style.setProperty("display", "none", "important");
       }
-      enhanceHistoryList();
-    }, 30);
-  }, false);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { closePopover(); closeModal(); }
-  });
+    });
+  }
 
-  function enhanceHistoryList() {
-    if (isEnhancing || popover || activeModal) return;
-    const list = document.getElementById("historyList");
-    if (!list) return;
-    isEnhancing = true;
-    try {
-      const meta = loadMeta();
-      list.querySelectorAll(".kala-section-label").forEach((l) => l.remove());
-      const rows = Array.from(list.children).filter((el) => el.nodeType === 1 && !el.classList.contains("kala-section-label"));
+  function moveNavAboveRecentOnce() {
+    if (layoutMoved) return;
+    const rail = document.getElementById("rail") || document.querySelector("aside");
+    const historyList = document.getElementById("historyList");
+    if (!rail || !historyList) return;
+    const children = Array.from(rail.children);
+    const recentLabel = children.find((el) => /^Recent$/i.test((el.textContent || "").trim()));
+    const navBlock = children.find((el) => {
+      const txt = el.textContent || "";
+      return el !== historyList && !el.contains(historyList) && /\bLibrary\b/i.test(txt) && /\bImages\b/i.test(txt);
+    });
+    if (recentLabel) recentLabel.classList.add("kala-recent-label");
+    if (navBlock && recentLabel && navBlock !== recentLabel) {
+      navBlock.classList.add("kala-top-nav-block");
+      rail.insertBefore(navBlock, recentLabel);
+      layoutMoved = true;
+    }
+  }
 
-      rows.forEach((row, idx) => {
-        row.classList.add("kala-chat-row");
-        const titleSpan = row.querySelector(".kala-chat-title") || row.querySelector("span.truncate") || row.querySelector("span");
-        let chatId = row.dataset.chatId;
-        if (!chatId) {
-          const onclickAttr = row.getAttribute("onclick") || "";
-          const m = onclickAttr.match(/activeId='([^']+)'/);
-          chatId = m ? m[1] : (titleSpan ? ("title_" + titleSpan.textContent.trim()) : ("chat_" + idx));
-          row.dataset.chatId = chatId;
-        }
-        const info = meta[chatId] || {};
-        if (titleSpan) {
-          titleSpan.classList.add("kala-chat-title");
-          if (info.title && titleSpan.textContent !== info.title) titleSpan.textContent = info.title;
-        }
-        row.classList.toggle("is-unread", !!info.unread);
-        const inlineDel = Array.from(row.querySelectorAll("button")).find((b) => !b.classList.contains("kala-chat-menu-btn"));
-        if (inlineDel) inlineDel.classList.add("kala-inline-del");
-        if (!row.querySelector(".kala-chat-menu-btn")) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "kala-chat-menu-btn";
-          btn.title = "Chat options";
-          btn.setAttribute("aria-label", "Chat options");
-          btn.setAttribute("aria-expanded", "false");
-          btn.innerHTML = "&#8942;";
-          row.appendChild(btn);
+  function getOrCreatePinnedSection(historyList) {
+    const parent = historyList.parentNode;
+    let sec = document.getElementById("kalaPinnedSection");
+    const recentLabel = Array.from(parent.children).find(
+      (el) => el !== sec && el !== historyList && /^Recent$/i.test((el.textContent || "").trim())
+    );
+    if (!sec) {
+      sec = document.createElement("div");
+      sec.id = "kalaPinnedSection";
+      sec.innerHTML = '<div class="kala-section-heading">Pinned</div><div id="kalaPinnedList"></div>';
+    }
+    const targetBefore = recentLabel || historyList;
+    if (sec.parentNode !== parent || sec.nextElementSibling !== targetBefore) {
+      parent.insertBefore(sec, targetBefore);
+    }
+    return { sec, pinnedList: document.getElementById("kalaPinnedList") };
+  }
+
+  function hideOrphanDots() {
+    const rail = document.getElementById("rail") || document.querySelector("aside");
+    const historyList = document.getElementById("historyList");
+    const pinnedSec = document.getElementById("kalaPinnedSection");
+
+    if (rail) {
+      const footerCandidate = rail.lastElementChild;
+      const beforeFooter = footerCandidate && footerCandidate.previousElementSibling;
+      [beforeFooter, ...Array.from(rail.querySelectorAll("div, span, button, a"))].forEach((el) => {
+        if (!el || el === rail || el === historyList || el === pinnedSec) return;
+        if (historyList && (el.contains(historyList) || historyList.contains(el))) return;
+        if (pinnedSec && (el.contains(pinnedSec) || pinnedSec.contains(el))) return;
+        const rect = el.getBoundingClientRect();
+        const txt = (el.textContent || "").replace(/[\s•·]+/g, "").toLowerCase();
+        const isTinyDot = rect.width > 0 && rect.width <= 24 && rect.height > 0 && rect.height <= 24;
+        const bg = getComputedStyle(el).backgroundColor || "";
+        const isGreenish = /rgb\(?\s*(0|16|22|34|52|74)\s*,\s*(16[0-9]|18[0-9]|19[0-9]|20[0-9]|21[0-9]|22[0-9]|158)\s*,/.test(bg);
+        if ((txt === "" && isTinyDot && (isGreenish || el.parentElement === beforeFooter)) || txt === "sync") {
+          const target = (el.parentElement && el.parentElement !== rail && el.parentElement.getBoundingClientRect().height <= 56 && (el.parentElement.textContent || "").trim() === "")
+            ? el.parentElement
+            : el;
+          target.classList.add("kala-dot-hidden");
+          target.style.setProperty("display", "none", "important");
         }
       });
-
-      const latest = loadMeta();
-      const pinned = rows.filter((r) => !!(latest[r.dataset.chatId] || {}).pinned);
-      const unpinned = rows.filter((r) => !(latest[r.dataset.chatId] || {}).pinned);
-      if (pinned.length) {
-        const pLbl = document.createElement("div");
-        pLbl.className = "kala-section-label";
-        pLbl.textContent = "Pinned";
-        list.appendChild(pLbl);
-        pinned.forEach((r) => list.appendChild(r));
-      }
-      unpinned.forEach((r) => list.appendChild(r));
-    } finally {
-      isEnhancing = false;
     }
+
+    document.querySelectorAll("header, #mainHeader, main").forEach((scope) => {
+      scope.querySelectorAll("span, div").forEach((el) => {
+        if (el.closest("#historyList, #kalaPinnedSection, #kalaPinnedList")) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width >= 5 && rect.width <= 14 && rect.height >= 5 && rect.height <= 14 && el.children.length === 0 && !(el.textContent || "").trim()) {
+          const radius = getComputedStyle(el).borderRadius || "";
+          if (radius.includes("50%") || radius.includes("9999") || el.className.includes("rounded-full")) {
+            el.classList.add("kala-dot-hidden");
+            el.style.setProperty("display", "none", "important");
+          }
+        }
+      });
+    });
+  }
+  function decorateRows() {
+    hideSyncRow();
+    hideOrphanDots();
+    moveNavAboveRecentOnce();
+    const historyList = document.getElementById("historyList");
+    if (!historyList) return;
+    const { sec, pinnedList } = getOrCreatePinnedSection(historyList);
+    if (!pinnedList) return;
+
+    const meta = loadMeta();
+    const allRows = [...Array.from(pinnedList.children), ...Array.from(historyList.children)]
+      .filter((el) => el.nodeType === 1 && !el.classList.contains("kala-section-heading"));
+
+    const seen = new Set();
+    const unique = [];
+    allRows.forEach((row, idx) => {
+      let id = row.dataset.chatId;
+      if (!id) {
+        const m = (row.getAttribute("onclick") || "").match(/activeId='([^']+)'/);
+        id = m ? m[1] : ("chat_" + idx);
+        row.dataset.chatId = id;
+      }
+      if (seen.has(id)) { row.remove(); return; }
+      seen.add(id);
+      unique.push(row);
+    });
+
+    let pinnedCount = 0;
+    unique.forEach((row) => {
+      const id = row.dataset.chatId;
+      const info = meta[id] || {};
+      row.classList.add("kala-chat-row");
+      const titleSpan = row.querySelector("span.truncate") || row.querySelector("span");
+      if (titleSpan) {
+        titleSpan.classList.add("kala-chat-title");
+        if (info.title && titleSpan.textContent !== info.title) titleSpan.textContent = info.title;
+      }
+      row.classList.toggle("is-unread", !!info.unread);
+      row.querySelectorAll("button").forEach((b) => {
+        if (!b.classList.contains("kala-chat-menu-btn")) b.classList.add("kala-inline-del");
+      });
+      if (!row.querySelector(".kala-chat-menu-btn")) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "kala-chat-menu-btn";
+        btn.title = "Chat options";
+        btn.setAttribute("aria-label", "Chat options");
+        btn.setAttribute("aria-expanded", "false");
+        btn.innerHTML = "&#8942;";
+        row.appendChild(btn);
+      }
+      if (info.pinned) {
+        pinnedCount++;
+        if (row.parentNode !== pinnedList) pinnedList.appendChild(row);
+      } else if (row.parentNode !== historyList) {
+        historyList.appendChild(row);
+      }
+    });
+    sec.classList.toggle("has-pins", pinnedCount > 0);
   }
 
-  function openPopover(anchor, row, chatId, titleSpan, inlineDel) {
+  function openInputModal({ title, value, confirmText, onSubmit }) {
+    closeModal();
+    const bd = document.createElement("div");
+    bd.className = "kala-modal-backdrop";
+    bd.innerHTML = '<div class="kala-modal-card"><div class="kala-modal-title"></div><input class="kala-modal-input" type="text" /><div class="kala-modal-actions"><button type="button" class="kala-modal-btn" data-c>Cancel</button><button type="button" class="kala-modal-btn primary" data-o></button></div></div>';
+    bd.querySelector(".kala-modal-title").textContent = title;
+    const inp = bd.querySelector(".kala-modal-input");
+    inp.value = value || "";
+    bd.querySelector("[data-o]").textContent = confirmText || "Save";
+    const done = () => { const v = inp.value.trim(); closeModal(); if (v) onSubmit(v); };
+    bd.querySelector("[data-c]").onclick = closeModal;
+    bd.querySelector("[data-o]").onclick = done;
+    inp.onkeydown = (e) => { if (e.key === "Enter") done(); if (e.key === "Escape") closeModal(); };
+    bd.onclick = (e) => { if (e.target === bd) closeModal(); };
+    document.body.appendChild(bd);
+    activeModal = bd;
+    setTimeout(() => { inp.focus(); inp.select(); }, 20);
+  }
+
+  function openConfirmModal({ title, confirmText, onConfirm }) {
+    closeModal();
+    const bd = document.createElement("div");
+    bd.className = "kala-modal-backdrop";
+    bd.innerHTML = '<div class="kala-modal-card"><div class="kala-modal-title"></div><div class="kala-modal-actions"><button type="button" class="kala-modal-btn" data-c>Cancel</button><button type="button" class="kala-modal-btn danger" data-o></button></div></div>';
+    bd.querySelector(".kala-modal-title").textContent = title;
+    bd.querySelector("[data-o]").textContent = confirmText || "Delete";
+    bd.querySelector("[data-c]").onclick = closeModal;
+    bd.querySelector("[data-o]").onclick = () => { closeModal(); onConfirm(); };
+    bd.onclick = (e) => { if (e.target === bd) closeModal(); };
+    document.body.appendChild(bd);
+    activeModal = bd;
+  }
+
+  function openPopover(anchor, row, chatId, titleSpan) {
     closePopover();
     const rect = anchor.getBoundingClientRect();
-    const meta = loadMeta();
-    const info = meta[chatId] || {};
+    const info = loadMeta()[chatId] || {};
     anchor.setAttribute("aria-expanded", "true");
-
     const pop = document.createElement("div");
     pop.className = "kala-chat-popover";
-    const preferredLeft = rect.right + 8;
-    const left = preferredLeft + 220 < window.innerWidth ? preferredLeft : Math.max(8, rect.left - 218);
-    const top = Math.min(window.innerHeight - 280, Math.max(8, rect.top));
-    pop.style.left = left + "px";
-    pop.style.top = top + "px";
+    pop.style.left = (rect.right + 215 < window.innerWidth ? rect.right + 8 : Math.max(8, rect.left - 214)) + "px";
+    pop.style.top = Math.min(window.innerHeight - 260, Math.max(8, rect.top)) + "px";
 
-    const add = (icon, label, cls, fn) => {
+    const add = (label, cls, fn) => {
       const b = document.createElement("button");
       b.type = "button";
       if (cls) b.className = cls;
-      b.innerHTML = icon + "<span>" + label + "</span>";
-      b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); closePopover(); fn(); });
+      b.textContent = label;
+      b.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); closePopover(); fn(); };
       pop.appendChild(b);
     };
 
-    add(ICONS.share, "Share conversation", "", () => {
+    add("Share conversation", "", () => {
       const url = location.origin + location.pathname + "?chat=" + encodeURIComponent(chatId);
       if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
       toast("Share link copied");
     });
-    add(ICONS.pin, info.pinned ? "Unpin" : "Pin", "", () => {
-      const m = loadMeta();
-      m[chatId] = { ...m[chatId], pinned: !info.pinned };
-      saveMeta(m);
-      enhanceHistoryList();
-      toast(info.pinned ? "Unpinned chat" : "Pinned chat");
+    add(info.pinned ? "Unpin" : "Pin", "", () => {
+      const m = loadMeta(); m[chatId] = { ...m[chatId], pinned: !info.pinned }; saveMeta(m); decorateRows();
     });
-    add(ICONS.rename, "Rename", "", () => {
-      const current = (titleSpan && titleSpan.textContent ? titleSpan.textContent : "Chat").trim();
+    add("Rename", "", () => {
       openInputModal({
         title: "Rename conversation",
-        description: "Choose a new title for this chat in your sidebar.",
-        value: current,
-        placeholder: "Conversation title",
-        confirmText: "Save",
+        value: (titleSpan && titleSpan.textContent ? titleSpan.textContent : "Chat").trim(),
         onSubmit: (next) => {
-          const m = loadMeta();
-          m[chatId] = { ...m[chatId], title: next };
-          saveMeta(m);
-          if (window.state && Array.isArray(window.state.chats)) {
-            const hit = window.state.chats.find((c) => c.id === chatId);
-            if (hit) hit.title = next;
-          }
-          enhanceHistoryList();
-          toast("Renamed");
+          const m = loadMeta(); m[chatId] = { ...m[chatId], title: next }; saveMeta(m);
+          if (window.__kala && window.__kala.renameChat) window.__kala.renameChat(chatId, next);
+          decorateRows();
         },
       });
     });
-    add(ICONS.unread, info.unread ? "Mark as read" : "Mark as unread", "", () => {
-      const m = loadMeta();
-      m[chatId] = { ...m[chatId], unread: !info.unread };
-      saveMeta(m);
-      enhanceHistoryList();
-      toast(!info.unread ? "Marked as unread" : "Marked as read");
+    add(info.unread ? "Mark as read" : "Mark as unread", "", () => {
+      const m = loadMeta(); m[chatId] = { ...m[chatId], unread: !info.unread }; saveMeta(m); decorateRows();
     });
-    add(ICONS.notebook, "Add to notebook", "", () => {
+    add("Add to notebook", "", () => {
       openInputModal({
         title: "Add to notebook",
-        description: "Organize this conversation under a notebook.",
         value: info.notebook || "General",
-        placeholder: "Notebook name",
         confirmText: "Add",
-        onSubmit: (clean) => {
-          const m = loadMeta();
-          m[chatId] = { ...m[chatId], notebook: clean };
-          saveMeta(m);
+        onSubmit: (nb) => {
+          const m = loadMeta(); m[chatId] = { ...m[chatId], notebook: nb }; saveMeta(m);
           try {
             const list = JSON.parse(localStorage.getItem(NOTEBOOKS_KEY) || "[]");
-            if (!list.includes(clean)) { list.push(clean); localStorage.setItem(NOTEBOOKS_KEY, JSON.stringify(list)); }
+            if (!list.includes(nb)) { list.push(nb); localStorage.setItem(NOTEBOOKS_KEY, JSON.stringify(list)); }
           } catch (_) {}
-          toast('Added to "' + clean + '"');
+          toast('Added to "' + nb + '"');
         },
       });
     });
-    add(ICONS.del, "Delete", "danger", () => {
+    add("Delete", "danger", () => {
       openConfirmModal({
         title: "Delete conversation?",
-        description: "This removes the chat from your sidebar history.",
-        confirmText: "Delete",
         onConfirm: () => {
-          const m = loadMeta();
-          delete m[chatId];
-          saveMeta(m);
-          if (typeof window.deleteChat === "function" && chatId && !chatId.startsWith("title_")) {
-            window.deleteChat(chatId, new Event("click"));
-          } else if (inlineDel) {
-            inlineDel.click();
-          } else {
-            row.remove();
-          }
-          enhanceHistoryList();
-          toast("Conversation deleted");
+          const m = loadMeta(); delete m[chatId]; saveMeta(m);
+          if (window.__kala && window.__kala.deleteChat) window.__kala.deleteChat(chatId);
+          else row.remove();
+          toast("Deleted");
         },
       });
     });
@@ -379,90 +367,44 @@
     openForId = chatId;
   }
 
-  let timer = null;
-  const schedule = () => {
-    if (isEnhancing) return;
-    clearTimeout(timer);
-    timer = setTimeout(enhanceHistoryList, 80);
-  };
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) e.stopPropagation();
+  }, true);
 
-  function start() {
-    enhanceHistoryList();
-    const list = document.getElementById("historyList") || document.body;
-    new MutationObserver(schedule).observe(list, { childList: true });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start);
-  } else {
-    start();
-  }
-})();
-;(function () {
-  const NAV_ITEMS = [
-    { label: "Library", href: "#library" },
-    { label: "Images", href: "#images" },
-    { label: "Scheduled", href: "#scheduled" },
-    { label: "Notebooks", href: "#notebooks" }
-  ];
-
-  function repairSidebar() {
-    const sidebar = document.querySelector("aside, nav, [class*='sidebar'], [class*='rail']");
-    if (!sidebar) return;
-
-    // 1. Remove orphaned 3-dot elements not attached to a chat row
-    sidebar.querySelectorAll("button, div, span").forEach((el) => {
-      const txt = (el.textContent || "").trim();
-      if (txt === "⋮" && !el.closest("[data-chat-id], .chat-item, .history-item, li")) {
-        el.remove();
-      }
-    });
-
-    // 2. Ensure Library / Images / Scheduled / Notebooks exist above Pinned/Recent
-    const histRoot = sidebar.querySelector("#historyList") || sidebar;
-    let navWrap = sidebar.querySelector("#kalaNavLinks");
-    if (!navWrap) {
-      navWrap = document.createElement("div");
-      navWrap.id = "kalaNavLinks";
-      navWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;padding:8px 6px 12px;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:8px;";
-      NAV_ITEMS.forEach((item) => {
-        const exists = Array.from(sidebar.querySelectorAll("a, button, div")).some(
-          (n) => n.children.length <= 1 && (n.textContent || "").trim() === item.label
-        );
-        if (exists) return;
-        const row = document.createElement("button");
-        row.type = "button";
-        row.textContent = item.label;
-        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#d1d5db;font-size:13px;text-align:left;cursor:pointer;";
-        row.addEventListener("mouseenter", () => (row.style.background = "rgba(255,255,255,0.06)"));
-        row.addEventListener("mouseleave", () => (row.style.background = "transparent"));
-        row.addEventListener("click", () => {
-          window.dispatchEvent(new CustomEvent("kala:nav", { detail: item.label.toLowerCase() }));
-        });
-        navWrap.appendChild(row);
-      });
-      if (navWrap.children.length && histRoot.parentElement) {
-        histRoot.parentElement.insertBefore(navWrap, histRoot);
-      }
+  document.addEventListener("click", (e) => {
+    const menuBtn = e.target.closest && e.target.closest(".kala-chat-menu-btn");
+    if (menuBtn) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      const row = menuBtn.closest(".kala-chat-row");
+      if (!row) return;
+      const chatId = row.dataset.chatId;
+      if (popover && openForId === chatId) { closePopover(); return; }
+      openPopover(menuBtn, row, chatId, row.querySelector(".kala-chat-title") || row.querySelector("span"));
+      return;
     }
+    if (popover && !popover.contains(e.target)) closePopover();
 
-    // 3. Move Pinned heading/group above Recent heading/group
-    const labels = Array.from(sidebar.querySelectorAll("div, span, p, h2, h3"));
-    const pinned = labels.find((el) => el.children.length === 0 && (el.textContent || "").trim() === "Pinned");
-    const recent = labels.find((el) => el.children.length === 0 && (el.textContent || "").trim() === "Recent");
-    if (pinned && recent) {
-      const pBox = pinned.closest("section, [data-section], div") || pinned;
-      const rBox = recent.closest("section, [data-section], div") || recent;
-      if (pBox.parentElement && pBox.parentElement === rBox.parentElement) {
-        if (rBox.compareDocumentPosition(pBox) & Node.DOCUMENT_POSITION_FOLLOWING) {
-          pBox.parentElement.insertBefore(pBox, rBox);
-        }
-      }
+    const row = e.target.closest && e.target.closest("#historyList .kala-chat-row, #kalaPinnedList .kala-chat-row");
+    if (row && row.dataset.chatId && window.__kala && window.__kala.selectChat) {
+      window.__kala.selectChat(row.dataset.chatId);
+      setTimeout(decorateRows, 25);
     }
+  }, true);
+
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePopover(); closeModal(); } });
+
+  function run() {
+    decorateRows();
+    const rail = document.getElementById("rail") || document.body;
+    new MutationObserver(() => {
+      if (popover || activeModal) return;
+      clearTimeout(run._t);
+      run._t = setTimeout(decorateRows, 60);
+    }).observe(rail, { childList: true, subtree: true });
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", repairSidebar);
-  else repairSidebar();
-  setTimeout(repairSidebar, 300);
-  setTimeout(repairSidebar, 1200);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
+  setTimeout(decorateRows, 300);
+  setTimeout(decorateRows, 1000);
 })();
