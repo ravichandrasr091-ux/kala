@@ -26,9 +26,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "21"
@@ -37,6 +37,7 @@ jobs:
 
       - name: Scaffold Capacitor Android
         run: |
+          set -e
           mkdir -p /tmp/kala-cap/www
           printf '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://ravichandrasr091-ux.github.io/kala/"></head></html>\n' > /tmp/kala-cap/www/index.html
           printf '{"name":"kala-android","version":"1.0.0","private":true,"dependencies":{"@capacitor/core":"^6.0.0","@capacitor/android":"^6.0.0"},"devDependencies":{"@capacitor/cli":"^6.0.0"}}\n' > /tmp/kala-cap/package.json
@@ -45,26 +46,34 @@ jobs:
 
       - name: Build APK
         id: build
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NOTES: ${{ inputs.notes }}
         run: |
+          set -e
           cd /tmp/kala-cap/android && ./gradlew assembleDebug
-          TAG="${GITHUB_REF_NAME:-${{ inputs.version }}}"
+          TAG="${GITHUB_REF_NAME:-${INPUT_VERSION:-v1.0.0}}"
           TAG="${TAG#refs/tags/}"
+          NOTES="${INPUT_NOTES:-Kala Android release}"
           APK_OUT="$GITHUB_WORKSPACE/kala-${TAG}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$APK_OUT"
           SHA=$(sha256sum "$APK_OUT" | awk '{print $1}')
           BYTES=$(stat -c%s "$APK_OUT")
           SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $BYTES/1048576}")
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "apk_file=kala-${TAG}.apk" >> "$GITHUB_OUTPUT"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "size_mb=$SIZE_MB" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$TAG"
+            echo "apk_file=kala-${TAG}.apk"
+            echo "sha=$SHA"
+            echo "size_mb=$SIZE_MB"
+            echo "notes=$NOTES"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Upload GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.build.outputs.tag }}
           name: Kala ${{ steps.build.outputs.tag }}
-          body: ${{ inputs.notes || 'Kala Android release' }}
+          body: ${{ steps.build.outputs.notes }}
           files: ${{ steps.build.outputs.apk_file }}
 
       - name: Update manifest.json
@@ -74,8 +83,9 @@ jobs:
           APK_FILE: ${{ steps.build.outputs.apk_file }}
           SHA: ${{ steps.build.outputs.sha }}
           SIZE_MB: ${{ steps.build.outputs.size_mb }}
-          NOTES: ${{ inputs.notes }}
+          NOTES: ${{ steps.build.outputs.notes }}
         run: |
+          set -e
           node -e 'const fs=require("fs");const p="releases/manifest.json";const d=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,"utf8")):{app:"Kala",package:"app.kala.ai",releases:[]};const e={version:process.env.TAG,file:process.env.APK_FILE,url:`https://github.com/${process.env.REPO_SLUG}/releases/download/${process.env.TAG}/${process.env.APK_FILE}`,notes:process.env.NOTES||"Kala Android release",sizeMB:Number(process.env.SIZE_MB),sha256:process.env.SHA,releasedAt:new Date().toISOString()};d.releases=[e,...(d.releases||[]).filter(r=>r.version!==process.env.TAG)];fs.writeFileSync(p,JSON.stringify(d,null,2)+"\n");'
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
