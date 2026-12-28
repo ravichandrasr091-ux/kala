@@ -116,7 +116,8 @@ jobs:
           echo "=== PHASE 4: local.properties ==="
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
           printf "sdk.dir=%s\n" "$SDK_DIR" > android/local.properties
-          echo "=== PHASE 5: gradle assembleDebug ==="          cd android
+          echo "=== PHASE 5: gradle assembleDebug ==="
+          cd android
           ./gradlew assembleDebug --no-daemon --stacktrace
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
