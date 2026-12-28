@@ -551,17 +551,25 @@
   function hideUnusedSyncRow() {
       const rail = document.getElementById("rail") || document.querySelector("aside");
       if (!rail) return;
-      // Search direct children and nested rows for the Sync strip
-      const nodes = rail.querySelectorAll("div, section, footer");
-      nodes.forEach((el) => {
+      const targets = rail.querySelectorAll("div, section, footer, button, a");
+      targets.forEach((el) => {
+        if (el === rail) return;
         if (el.id === "historyList" || el.id === "kalaPinnedSection" || el.id === "kalaPinnedList") return;
-        const text = (el.textContent || "").replace(/\s+/g, " ").trim();
-        if (text === "Sync" && el.getBoundingClientRect().height < 80) {
+        if (el.contains(document.getElementById("historyList"))) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.height === 0 || rect.height > 76) return;
+        const norm = (el.textContent || "").replace(/[\s•·]+/g, " ").trim().toLowerCase();
+        const hasDot = !!el.querySelector('[class*="dot"], [class*="status"], [style*="border-radius: 999"], [style*="border-radius:50%"]');
+        if (norm === "sync" || (norm.endsWith(" sync") && hasDot)) {
           el.classList.add("kala-sync-hidden");
+          el.style.setProperty("display", "none", "important");
         }
       });
     }
+      });
+    }
     function init() {
+      hideUnusedSyncRow(); setTimeout(hideUnusedSyncRow, 250); setTimeout(hideUnusedSyncRow, 1200);
       hideUnusedSyncRow();
     moveNavAboveRecentOnce();
     decorateRows();
