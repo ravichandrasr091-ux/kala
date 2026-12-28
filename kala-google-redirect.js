@@ -4,20 +4,12 @@
   var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
   var WORKER_BASE = "https://kala-ai.ravichandrasr091.workers.dev";
   var NONCE_KEY = "kala_google_oauth_nonce";
-  var STATE_KEY = "kala_google_oauth_state";
   var SESSION_ONLY_KEY = "kala_google_session_only";
-  var FLOW_KEY = "kala_google_auth_flow";
   var NONCE_TIME_KEY = "kala_google_nonce_time";
   var pendingNonceRequest = null;
+  var googleLoadPromise = null;
+  var googleIdentity = null;
   var AUTH_KEY = "kala_google_auth_v1";
-
-  function randomToken() {
-    var bytes = new Uint8Array(32);
-    window.crypto.getRandomValues(bytes);
-    return Array.prototype.map.call(bytes, function (byte) {
-      return byte.toString(16).padStart(2, "0");
-    }).join("");
-  }
 
   function ensureNonce() {
     var currentNonce = sessionStorage.getItem(NONCE_KEY);
@@ -43,6 +35,31 @@
       })
       .finally(function() { pendingNonceRequest = null; });
     return pendingNonceRequest;
+  }
+
+  function waitForGoogleId() {
+    if (googleIdentity) return Promise.resolve(googleIdentity);
+    if (googleLoadPromise) return googleLoadPromise;
+    googleLoadPromise = new Promise(function (resolve, reject) {
+      var timeout = window.setTimeout(function () {
+        window.clearInterval(timer);
+        reject(new Error("Google sign-in could not load. Check your connection and try again."));
+      }, 15000);
+      var timer = window.setInterval(function () {
+        var id = window.google && window.google.accounts && window.google.accounts.id;
+        if (!id) return;
+        window.clearTimeout(timeout);
+        window.clearInterval(timer);
+        resolve(id);
+      }, 100);
+    }).then(function (id) {
+      googleIdentity = id;
+      return id;
+    }).catch(function (error) {
+      googleLoadPromise = null;
+      throw error;
+    });
+    return googleLoadPromise;
   }
 
   function decodePayload(token) {
@@ -111,10 +128,57 @@
     }
     sessionStorage.removeItem(NONCE_KEY);
     sessionStorage.removeItem(NONCE_TIME_KEY);
-    sessionStorage.removeItem(STATE_KEY);
     sessionStorage.removeItem(SESSION_ONLY_KEY);
-    sessionStorage.removeItem(FLOW_KEY);
   }
+
+  function handleCredential(response) {
+    if (!response || !response.credential) {
+      showMessage("Google did not return a sign-in credential. Please try again.");
+      return;
+    }
+    var verifiedUser = response.kalaUser
+      ? Promise.resolve(response.kalaUser)
+      : window.kalaVerifyGoogleToken(response.credential);
+    verifiedUser.then(function (user) {
+      completeSignIn(response.credential, user);
+    }).catch(function (error) {
+      showMessage(error instanceof Error ? error.message : "Google sign-in failed.");
+    });
+  }
+
+  function initializeGoogleId() {
+    return waitForGoogleId().then(function (id) {
+      return ensureNonce().then(function (nonce) {
+        if (id.__kalaNonce !== nonce) {
+          id.initialize(Object.assign({
+            client_id: CLIENT_ID
+          }, window.kalaGoogleRedirectOptions()));
+          id.__kalaNonce = nonce;
+        }
+        return id;
+      });
+    });
+  }
+
+  window.kalaRenderGoogleButton = function (container, options) {
+    if (!container || container.dataset.kalaGsiPending === "true" ||
+        container.dataset.kalaGsiReady === "true") return;
+    container.dataset.kalaGsiPending = "true";
+    initializeGoogleId().then(function (id) {
+      if (!container.isConnected) return;
+      container.innerHTML = "";
+      id.renderButton(container, Object.assign({
+        theme: "filled_black",
+        size: "large",
+        shape: "pill"
+      }, options || {}));
+      container.dataset.kalaGsiReady = "true";
+      delete container.dataset.kalaGsiPending;
+    }).catch(function (error) {
+      delete container.dataset.kalaGsiPending;
+      showMessage(error instanceof Error ? error.message : "Google sign-in could not be initialized.");
+    });
+  };
 
   async function handleRedirect() {
     if (!window.location.hash) return;
@@ -125,25 +189,17 @@
 
     cleanRedirectHash();
     if (error) {
-      sessionStorage.removeItem(FLOW_KEY);
       sessionStorage.removeItem(NONCE_KEY);
       sessionStorage.removeItem(NONCE_TIME_KEY);
-      sessionStorage.removeItem(STATE_KEY);
+      sessionStorage.removeItem(SESSION_ONLY_KEY);
       showMessage("Google sign-in did not complete. Please try again.");
       return;
     }
 
-    var state = params.get("state");
-    var expectedState = sessionStorage.getItem(STATE_KEY);
-    var flow = sessionStorage.getItem(FLOW_KEY);
-    if ((flow === "oauth" && (!expectedState || state !== expectedState)) ||
-        (flow !== "oauth" && state)) {
-      sessionStorage.removeItem(FLOW_KEY);
-      showMessage("Google sign-in could not be verified. Please try again.");
-      return;
-    }
     if (!validNonce(token)) {
-      sessionStorage.removeItem(FLOW_KEY);
+      sessionStorage.removeItem(NONCE_KEY);
+      sessionStorage.removeItem(NONCE_TIME_KEY);
+      sessionStorage.removeItem(SESSION_ONLY_KEY);
       showMessage("Google sign-in could not be verified. Please try again.");
       return;
     }
@@ -164,38 +220,55 @@
     };
   };
 
-  window.kalaPrepareGoogleRedirect = ensureNonce;
+  window.kalaPrepareGoogleRedirect = initializeGoogleId;
 
   window.kalaVerifyGoogleToken = async function (token) {
     if (!validNonce(token)) throw new Error("Google sign-in could not be verified.");
     return verifyToken(token);
   };
 
-  window.kalaStartGoogleSignIn = async function () {
-    var state = randomToken();
-    sessionStorage.setItem(STATE_KEY, state);
-    sessionStorage.setItem(FLOW_KEY, "oauth");
+  window.kalaStartGoogleSignIn = function () {
     var remember = document.getElementById("kalaSessionOnlyCheckbox");
     sessionStorage.setItem(SESSION_ONLY_KEY, String(Boolean(remember && remember.checked)));
 
-    try {
-      var nonce = await ensureNonce();
-      var redirectUri = window.location.origin + window.location.pathname;
-      var query = new URLSearchParams({
-        client_id: CLIENT_ID,
-        redirect_uri: redirectUri,
-        response_type: "id_token",
-        scope: "openid email profile",
-        nonce: nonce,
-        state: state,
-        prompt: "select_account"
+    var nonce = sessionStorage.getItem(NONCE_KEY);
+    var issuedAt = Number(sessionStorage.getItem(NONCE_TIME_KEY));
+    if (googleIdentity && googleIdentity.__kalaNonce === nonce &&
+        issuedAt && Date.now() - issuedAt < 8 * 60 * 1000) {
+      googleIdentity.prompt(function (notification) {
+        if (notification.isNotDisplayed && notification.isNotDisplayed()) {
+          var reason = notification.getNotDisplayedReason
+            ? notification.getNotDisplayedReason()
+            : "unknown";
+          showMessage("Google sign-in was not displayed (" + reason + "). Check the authorized origin and Google test-user settings.");
+        }
       });
-      window.location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + query.toString());
-    } catch (error) {
-      sessionStorage.removeItem(FLOW_KEY);
-      showMessage(error instanceof Error ? error.message : "Could not start Google sign-in.");
+      return;
     }
+
+    initializeGoogleId().then(function () {
+      showMessage("Google sign-in is ready. Tap Continue with Google again.");
+    }).catch(function (error) {
+      showMessage(error instanceof Error ? error.message : "Could not start Google sign-in.");
+    });
   };
+
+  function rememberSessionPreference() {
+    var checkbox = document.getElementById("kalaSessionOnlyCheckbox");
+    if (!checkbox) return;
+    if (sessionStorage.getItem(SESSION_ONLY_KEY) === null) {
+      sessionStorage.setItem(SESSION_ONLY_KEY, String(checkbox.checked));
+    }
+    checkbox.addEventListener("change", function () {
+      sessionStorage.setItem(SESSION_ONLY_KEY, String(checkbox.checked));
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", rememberSessionPreference, { once: true });
+  } else {
+    rememberSessionPreference();
+  }
 
   function patchGoogleInitialize() {
     var id = window.google && window.google.accounts && window.google.accounts.id;
