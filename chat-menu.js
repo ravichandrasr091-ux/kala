@@ -3,6 +3,7 @@
   const NOTEBOOKS_KEY = "kala_notebooks_v1";
   let popover = null;
   let openForId = null;
+  let activeModal = null;
 
   const style = document.createElement("style");
   style.id = "kala-chat-menu-style";
@@ -36,10 +37,43 @@
     .kala-chat-popover button.danger { color: #f87171; }
     .kala-section-label { font-size: 11px; color: #9ca3af; padding: 8px 10px 4px; letter-spacing: 0.02em; }
     .kala-toast {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100000;
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100001;
       background: #1f242d; color: #f3f4f6; border: 1px solid rgba(255,255,255,0.16);
       padding: 8px 14px; border-radius: 999px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
     }
+    .kala-modal-backdrop {
+      position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center;
+      background: rgba(0,0,0,0.62); backdrop-filter: blur(4px); padding: 16px;
+    }
+    .kala-modal-card {
+      width: 100%; max-width: 400px; border-radius: 18px; padding: 20px;
+      background: #1e1f22; border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7); color: #f3f4f6; font-family: inherit;
+    }
+    .kala-modal-title { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+    .kala-modal-desc { font-size: 13px; color: #9ca3af; margin: 0 0 14px; line-height: 1.45; }
+    .kala-modal-input {
+      width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.16); background: #131417; color: #fff;
+      font-size: 14px; outline: none;
+    }
+    .kala-modal-input:focus { border-color: #60a5fa; }
+    .kala-modal-actions {
+      display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;
+    }
+    .kala-modal-btn {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+      background: transparent; color: #e5e7eb; font-size: 13px; cursor: pointer;
+    }
+    .kala-modal-btn:hover { background: rgba(255,255,255,0.08); }
+    .kala-modal-btn.primary {
+      background: #e5e7eb; color: #111317; border-color: transparent; font-weight: 600;
+    }
+    .kala-modal-btn.primary:hover { background: #ffffff; }
+    .kala-modal-btn.danger {
+      background: rgba(248,113,113,0.16); color: #fca5a5; border-color: rgba(248,113,113,0.35); font-weight: 600;
+    }
+    .kala-modal-btn.danger:hover { background: rgba(248,113,113,0.26); }
   `;
   const oldStyle = document.getElementById("kala-chat-menu-style");
   if (oldStyle) oldStyle.remove();
@@ -71,8 +105,82 @@
     document.querySelectorAll(".kala-chat-menu-btn[aria-expanded='true']").forEach((b) => b.setAttribute("aria-expanded", "false"));
     if (popover) { popover.remove(); popover = null; openForId = null; }
   }
+  function closeModal() {
+    if (activeModal) { activeModal.remove(); activeModal = null; }
+  }
 
-  // Capture-phase click handler so parent row onclick never swallows the ⋮ button
+  function openInputModal({ title, description, value, placeholder, confirmText, onSubmit }) {
+    closeModal();
+    const backdrop = document.createElement("div");
+    backdrop.className = "kala-modal-backdrop";
+
+    const card = document.createElement("div");
+    card.className = "kala-modal-card";
+    card.innerHTML =
+      '<div class="kala-modal-title"></div>' +
+      '<div class="kala-modal-desc"></div>' +
+      '<input class="kala-modal-input" type="text" />' +
+      '<div class="kala-modal-actions">' +
+        '<button type="button" class="kala-modal-btn" data-cancel>Cancel</button>' +
+        '<button type="button" class="kala-modal-btn primary" data-ok></button>' +
+      '</div>';
+
+    card.querySelector(".kala-modal-title").textContent = title;
+    card.querySelector(".kala-modal-desc").textContent = description || "";
+    const input = card.querySelector(".kala-modal-input");
+    input.value = value || "";
+    input.placeholder = placeholder || "";
+    const okBtn = card.querySelector("[data-ok]");
+    okBtn.textContent = confirmText || "Save";
+
+    const submit = () => {
+      const next = input.value.trim();
+      closeModal();
+      if (next) onSubmit(next);
+    };
+
+    card.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    okBtn.addEventListener("click", submit);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); submit(); }
+      if (e.key === "Escape") { e.preventDefault(); closeModal(); }
+    });
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
+
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+    activeModal = backdrop;
+    setTimeout(() => { input.focus(); input.select(); }, 20);
+  }
+
+  function openConfirmModal({ title, description, confirmText, onConfirm }) {
+    closeModal();
+    const backdrop = document.createElement("div");
+    backdrop.className = "kala-modal-backdrop";
+
+    const card = document.createElement("div");
+    card.className = "kala-modal-card";
+    card.innerHTML =
+      '<div class="kala-modal-title"></div>' +
+      '<div class="kala-modal-desc"></div>' +
+      '<div class="kala-modal-actions">' +
+        '<button type="button" class="kala-modal-btn" data-cancel>Cancel</button>' +
+        '<button type="button" class="kala-modal-btn danger" data-ok></button>' +
+      '</div>';
+
+    card.querySelector(".kala-modal-title").textContent = title;
+    card.querySelector(".kala-modal-desc").textContent = description || "";
+    card.querySelector("[data-ok]").textContent = confirmText || "Delete";
+
+    card.querySelector("[data-cancel]").addEventListener("click", closeModal);
+    card.querySelector("[data-ok]").addEventListener("click", () => { closeModal(); onConfirm(); });
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
+
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+    activeModal = backdrop;
+  }
+
   document.addEventListener("click", (e) => {
     const menuBtn = e.target.closest && e.target.closest(".kala-chat-menu-btn");
     if (menuBtn) {
@@ -98,11 +206,14 @@
   }, true);
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closePopover();
+    if (e.key === "Escape") {
+      closePopover();
+      closeModal();
+    }
   });
 
   function enhanceHistoryList() {
-    if (popover) return; // Don't reorder DOM while the menu is open
+    if (popover || activeModal) return;
     const list = document.getElementById("historyList");
     if (!list) return;
     const meta = loadMeta();
@@ -161,7 +272,6 @@
     const pop = document.createElement("div");
     pop.className = "kala-chat-popover";
 
-    // Place to the right of the ⋮ button (like Gemini) if space allows
     const preferredLeft = rect.right + 8;
     const left = preferredLeft + 220 < window.innerWidth
       ? preferredLeft
@@ -200,17 +310,24 @@
 
     add(ICONS.rename, "Rename", "", () => {
       const current = (titleSpan && titleSpan.textContent ? titleSpan.textContent : "Chat").trim();
-      const next = prompt("Rename conversation:", current);
-      if (!next || !next.trim()) return;
-      const m = loadMeta();
-      m[chatId] = { ...m[chatId], title: next.trim() };
-      saveMeta(m);
-      if (window.state && Array.isArray(window.state.chats)) {
-        const hit = window.state.chats.find((c) => c.id === chatId);
-        if (hit) hit.title = next.trim();
-      }
-      enhanceHistoryList();
-      toast("Renamed");
+      openInputModal({
+        title: "Rename conversation",
+        description: "Choose a new title for this chat in your sidebar.",
+        value: current,
+        placeholder: "Conversation title",
+        confirmText: "Save",
+        onSubmit: (next) => {
+          const m = loadMeta();
+          m[chatId] = { ...m[chatId], title: next };
+          saveMeta(m);
+          if (window.state && Array.isArray(window.state.chats)) {
+            const hit = window.state.chats.find((c) => c.id === chatId);
+            if (hit) hit.title = next;
+          }
+          enhanceHistoryList();
+          toast("Renamed");
+        },
+      });
     });
 
     add(ICONS.unread, info.unread ? "Mark as read" : "Mark as unread", "", () => {
@@ -218,39 +335,52 @@
       m[chatId] = { ...m[chatId], unread: !info.unread };
       saveMeta(m);
       enhanceHistoryList();
+      toast(!info.unread ? "Marked as unread" : "Marked as read");
     });
 
     add(ICONS.notebook, "Add to notebook", "", () => {
-      const nb = prompt("Notebook name:", info.notebook || "General");
-      if (!nb || !nb.trim()) return;
-      const clean = nb.trim();
-      const m = loadMeta();
-      m[chatId] = { ...m[chatId], notebook: clean };
-      saveMeta(m);
-      try {
-        const list = JSON.parse(localStorage.getItem(NOTEBOOKS_KEY) || "[]");
-        if (!list.includes(clean)) {
-          list.push(clean);
-          localStorage.setItem(NOTEBOOKS_KEY, JSON.stringify(list));
-        }
-      } catch (_) {}
-      toast('Added to "' + clean + '"');
+      openInputModal({
+        title: "Add to notebook",
+        description: "Organize this conversation under a notebook.",
+        value: info.notebook || "General",
+        placeholder: "Notebook name",
+        confirmText: "Add",
+        onSubmit: (clean) => {
+          const m = loadMeta();
+          m[chatId] = { ...m[chatId], notebook: clean };
+          saveMeta(m);
+          try {
+            const list = JSON.parse(localStorage.getItem(NOTEBOOKS_KEY) || "[]");
+            if (!list.includes(clean)) {
+              list.push(clean);
+              localStorage.setItem(NOTEBOOKS_KEY, JSON.stringify(list));
+            }
+          } catch (_) {}
+          toast('Added to "' + clean + '"');
+        },
+      });
     });
 
     add(ICONS.del, "Delete", "danger", () => {
-      if (!confirm("Delete this conversation?")) return;
-      const m = loadMeta();
-      delete m[chatId];
-      saveMeta(m);
-      if (typeof window.deleteChat === "function" && chatId && !chatId.startsWith("title_")) {
-        window.deleteChat(chatId, new Event("click"));
-      } else if (inlineDel) {
-        inlineDel.click();
-      } else {
-        row.remove();
-      }
-      enhanceHistoryList();
-      toast("Conversation deleted");
+      openConfirmModal({
+        title: "Delete conversation?",
+        description: "This removes the chat from your sidebar history.",
+        confirmText: "Delete",
+        onConfirm: () => {
+          const m = loadMeta();
+          delete m[chatId];
+          saveMeta(m);
+          if (typeof window.deleteChat === "function" && chatId && !chatId.startsWith("title_")) {
+            window.deleteChat(chatId, new Event("click"));
+          } else if (inlineDel) {
+            inlineDel.click();
+          } else {
+            row.remove();
+          }
+          enhanceHistoryList();
+          toast("Conversation deleted");
+        },
+      });
     });
 
     document.body.appendChild(pop);
