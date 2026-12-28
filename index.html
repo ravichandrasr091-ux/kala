@@ -281,6 +281,18 @@
 
   </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<style id="kala-clean-polish">
+  @media (max-width: 640px) {
+    header, nav { gap: 6px !important; padding-inline: 10px !important; }
+    header button, nav button { white-space: nowrap !important; flex-shrink: 0 !important; font-size: 11px !important; }
+  }
+  .kala-rail { display:flex; flex-direction:column; gap:2px; padding:8px; border-top:1px solid rgba(255,255,255,.08); margin-top:8px; }
+  .kala-rail-btn { display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; font-size:13px; color:#d4d4d8; background:transparent; border:0; cursor:pointer; text-align:left; }
+  .kala-rail-btn:hover { background:rgba(255,255,255,.08); color:#fff; }
+  .kala-dock { margin-top:auto; padding:10px; border-top:1px solid rgba(255,255,255,.08); display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  @media print { aside, header, form, .kala-rail, .kala-dock { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }
+</style>
+<link rel="stylesheet" href="kala-shell.css" />
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -369,8 +381,88 @@
     </header>
     <iframe id="artifactFrame" class="artifact-frame" title="Sandboxed code artifact preview" sandbox="allow-scripts"></iframe>
   </aside>
+
+<script id="kala-clean-polish-js">
+(function() {
+  var controllers = new Set();
+  var savedBtn = null;
+
+  function findSendBtn() {
+    var ta = document.querySelector("textarea");
+    var box = ta ? (ta.closest("form") || ta.parentElement && ta.parentElement.parentElement) : null;
+    var list = box ? Array.from(box.querySelectorAll("button")) : [];
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  function setStop(on) {
+    var btn = findSendBtn();
+    if (!btn) return;
+    if (on) {
+      if (!savedBtn) savedBtn = { el: btn, html: btn.innerHTML, label: btn.getAttribute("aria-label") };
+      btn.dataset.kalaStop = "1";
+      btn.setAttribute("aria-label", "Stop generating");
+      btn.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:currentColor;"></span>';
+    } else if (savedBtn && savedBtn.el) {
+      savedBtn.el.innerHTML = savedBtn.html;
+      if (savedBtn.label) savedBtn.el.setAttribute("aria-label", savedBtn.label);
+      delete savedBtn.el.dataset.kalaStop;
+      savedBtn = null;
+    }
+  }
+
+  document.addEventListener("click", function(e) {
+    var stopBtn = e.target.closest('button[data-kala-stop="1"]');
+    if (stopBtn) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      controllers.forEach(function(c){ try{ c.abort(); }catch(_){} });
+      controllers.clear();
+      setStop(false);
+    }
+  }, true);
+
+  var origFetch = window.fetch;
+  window.fetch = function(input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    if (!/\/v1\/(chat\/completions|research|responses)/.test(url)) return origFetch.apply(this, arguments);
+    var ac = new AbortController();
+    var opts = Object.assign({}, init || {}, { signal: ac.signal });
+    controllers.add(ac); setStop(true);
+    return origFetch.call(this, input, opts).finally(function() {
+      controllers.delete(ac);
+      setStop(controllers.size > 0);
+    });
+  };
+
+  function hydrateSidebarOnce() {
+    var aside = document.querySelector("aside");
+    if (!aside || aside.dataset.kalaHydrated) return;
+    aside.dataset.kalaHydrated = "1";
+
+    var rail = document.createElement("div");
+    rail.className = "kala-rail";
+    ["Library", "Images", "Scheduled", "Notebooks", "More"].forEach(function(name) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "kala-rail-btn"; b.textContent = name;
+      b.onclick = function() {
+        var ta = document.querySelector("textarea");
+        if (ta) { ta.value = name === "Notebooks" ? "List my saved notebooks and project notes." : "Open " + name + " workspace."; ta.dispatchEvent(new Event("input", { bubbles: true })); ta.focus(); }
+      };
+      rail.appendChild(b);
+    });
+    aside.appendChild(rail);
+
+    var dock = document.createElement("div");
+    dock.className = "kala-dock";
+    dock.innerHTML = '<span style="font-size:12px;color:#e4e4e7;">Ravichandra</span><button type="button" class="kala-rail-btn" style="padding:5px 8px;border:1px solid rgba(255,255,255,.14);" onclick="window.print()">PDF</button>';
+    aside.appendChild(dock);
+  }
+
+  new MutationObserver(hydrateSidebarOnce).observe(document.body, { childList: true, subtree: true });
+  if (document.readyState !== "loading") hydrateSidebarOnce();
+  else document.addEventListener("DOMContentLoaded", hydrateSidebarOnce);
+})();
+</script>
   <script src="dev-dashboard.js"></script>
-<script src="chat-menu.js"></script>
 </body>
 </html>
 
