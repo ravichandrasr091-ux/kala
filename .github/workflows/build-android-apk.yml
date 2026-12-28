@@ -76,7 +76,9 @@ jobs:
             "private": true,
             "dependencies": {
               "@capacitor/core": "^6.0.0",
-              "@capacitor/android": "^6.0.0", "@capacitor/app": "^6.0.0", "@capacitor/browser": "^6.0.0"
+              "@capacitor/android": "^6.0.0",
+              "@capacitor/app": "^6.0.0",
+              "@capacitor/browser": "^6.0.0"
             },
             "devDependencies": {
               "@capacitor/cli": "^6.0.0"
@@ -96,22 +98,39 @@ jobs:
           JSON
           cd "$CAP_DIR"
           npm install --no-audit --no-fund
-                    npx cap add android
-          python3 -c '
-import pathlib, re
-p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-txt = p.read_text(encoding="utf-8")
-if "app.kala.ai" not in txt:
-    flt = """
+          npx cap add android
+          python3 - <<'PY'
+          import pathlib, re
+
+          path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          manifest = path.read_text(encoding="utf-8")
+          activity = re.search(
+              r'(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>)(.*?)(</activity>)',
+              manifest,
+              re.DOTALL,
+          )
+          if activity is None:
+              raise SystemExit("Capacitor MainActivity was not found in AndroidManifest.xml")
+
+          body = activity.group(2)
+          if 'android:scheme="app.kala.ai"' not in body:
+              app_link = """
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="app.kala.ai" android:host="auth" />
             </intent-filter>"""
-    txt = re.sub(r"(</activity>)", flt + "\n        \\1", txt, count=1)
-    p.write_text(txt, encoding="utf-8")
-'
+              manifest = (
+                  manifest[:activity.start(2)]
+                  + body
+                  + app_link
+                  + "\n        "
+                  + activity.group(3)
+                  + manifest[activity.end(3):]
+              )
+              path.write_text(manifest, encoding="utf-8")
+          PY
           mkdir -p android/app/src/main/res/drawable-nodpi
           cp "$GITHUB_WORKSPACE/assets/icon.png" android/app/src/main/res/drawable-nodpi/kala_icon.png
           node -e '

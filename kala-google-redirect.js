@@ -10,6 +10,25 @@
   var googleLoadPromise = null;
   var googleIdentity = null;
   var AUTH_KEY = "kala_google_auth_v1";
+  var appAuthTokensInFlight = new Set();
+  var appAuthTokensHandled = new Set();
+  var appUrlListenerAttached = false;
+
+  function isNativeCapacitor() {
+    var cap = window.Capacitor;
+    return Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+  }
+
+  function isAppAuthContext() {
+    return isNativeCapacitor() || new URLSearchParams(window.location.search).get("kala_native_auth") === "1";
+  }
+
+  function getCapacitorPlugin(name) {
+    var plugins = window.KalaCapacitorPlugins;
+    if (plugins && plugins[name]) return plugins[name];
+    var cap = window.Capacitor;
+    return cap && cap.Plugins ? cap.Plugins[name] : null;
+  }
 
   function ensureNonce() {
     var currentNonce = sessionStorage.getItem(NONCE_KEY);
@@ -18,7 +37,8 @@
       return Promise.resolve(currentNonce);
     }
     if (pendingNonceRequest) return pendingNonceRequest;
-    pendingNonceRequest = fetch(WORKER_BASE + "/v1/auth/nonce", { cache: "no-store" })
+    var nonceUrl = WORKER_BASE + "/v1/auth/nonce" + (isAppAuthContext() ? "?app=1" : "");
+    pendingNonceRequest = fetch(nonceUrl, { cache: "no-store" })
       .then(async function(response) {
         var result;
         try {
@@ -163,6 +183,17 @@
   window.kalaRenderGoogleButton = function (container, options) {
     if (!container || container.dataset.kalaGsiPending === "true" ||
         container.dataset.kalaGsiReady === "true") return;
+    if (isNativeCapacitor()) {
+      container.innerHTML = "";
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Continue with Google";
+      button.className = "min-h-[44px] rounded-full border border-white/15 bg-white/10 px-5 text-sm text-white hover:bg-white/15";
+      button.addEventListener("click", window.kalaStartGoogleSignIn);
+      container.appendChild(button);
+      container.dataset.kalaGsiReady = "true";
+      return;
+    }
     container.dataset.kalaGsiPending = "true";
     initializeGoogleId().then(function (id) {
       if (!container.isConnected) return;
@@ -212,6 +243,62 @@
     }
   }
 
+  async function handleAppUrl(rawUrl) {
+    if (typeof rawUrl !== "string") return;
+    var url;
+    try {
+      url = new URL(rawUrl);
+    } catch (_) {
+      return;
+    }
+    if (url.protocol !== "app.kala.ai:" || url.hostname !== "auth") return;
+    var token = new URLSearchParams(url.hash.slice(1)).get("credential");
+    if (!token || token.length > 8192 ||
+        appAuthTokensHandled.has(token) || appAuthTokensInFlight.has(token)) return;
+
+    appAuthTokensInFlight.add(token);
+    try {
+      localStorage.setItem("kala_google_id_token_pending", token);
+      var user = await verifyToken(token);
+      completeSignIn(token, user);
+      localStorage.removeItem("kala_google_id_token_pending");
+      appAuthTokensHandled.add(token);
+      var browser = getCapacitorPlugin("Browser");
+      if (browser && typeof browser.close === "function") {
+        browser.close().catch(function () {});
+      }
+    } catch (error) {
+      showMessage(error instanceof Error ? error.message : "Google sign-in failed.");
+      localStorage.removeItem("kala_google_id_token_pending");
+    } finally {
+      appAuthTokensInFlight.delete(token);
+    }
+  }
+
+  function attachAppUrlListener() {
+    if (!isNativeCapacitor() || appUrlListenerAttached) return;
+    var app = getCapacitorPlugin("App");
+    if (!app || typeof app.addListener !== "function") {
+      if (window.kalaCapacitorPluginError) {
+        showMessage("The app sign-in handoff could not load. Rebuild the Android app and try again.");
+      }
+      return;
+    }
+    appUrlListenerAttached = true;
+    app.addListener("appUrlOpen", function (event) {
+      handleAppUrl(event && event.url);
+    }).catch(function (error) {
+      showMessage(error instanceof Error ? error.message : "Could not listen for the sign-in return link.");
+    });
+    if (typeof app.getLaunchUrl === "function") {
+      app.getLaunchUrl().then(function (result) {
+        if (result && result.url) handleAppUrl(result.url);
+      }).catch(function (error) {
+        showMessage(error instanceof Error ? error.message : "Could not read the app sign-in return link.");
+      });
+    }
+  }
+
   window.kalaGoogleRedirectOptions = function () {
     return {
       ux_mode: "redirect",
@@ -227,9 +314,27 @@
     return verifyToken(token);
   };
 
-  window.kalaStartGoogleSignIn = function () {
+  window.kalaStartGoogleSignIn = async function () {
     var remember = document.getElementById("kalaSessionOnlyCheckbox");
     sessionStorage.setItem(SESSION_ONLY_KEY, String(Boolean(remember && remember.checked)));
+
+    if (isNativeCapacitor()) {
+      try {
+        if (window.kalaCapacitorPluginsReady) await window.kalaCapacitorPluginsReady;
+        var browser = getCapacitorPlugin("Browser");
+        if (!browser || typeof browser.open !== "function") {
+          throw new Error("Secure browser sign-in is unavailable. Reinstall or update Kala and try again.");
+        }
+        var authUrl = new URL(window.location.href);
+        authUrl.hash = "";
+        authUrl.searchParams.set("kala_native_auth", "1");
+        authUrl.searchParams.set("kala_session_only", remember && remember.checked ? "1" : "0");
+        await browser.open({ url: authUrl.href });
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : "Could not open Chrome for Google sign-in.");
+      }
+      return;
+    }
 
     var nonce = sessionStorage.getItem(NONCE_KEY);
     var issuedAt = Number(sessionStorage.getItem(NONCE_TIME_KEY));
@@ -257,7 +362,13 @@
     var checkbox = document.getElementById("kalaSessionOnlyCheckbox");
     if (!checkbox) return;
     if (sessionStorage.getItem(SESSION_ONLY_KEY) === null) {
-      sessionStorage.setItem(SESSION_ONLY_KEY, String(checkbox.checked));
+      var launchPreference = new URLSearchParams(window.location.search).get("kala_session_only");
+      if (launchPreference === "1" || launchPreference === "0") {
+        checkbox.checked = launchPreference === "1";
+        sessionStorage.setItem(SESSION_ONLY_KEY, String(checkbox.checked));
+      } else {
+        sessionStorage.setItem(SESSION_ONLY_KEY, String(checkbox.checked));
+      }
     }
     checkbox.addEventListener("change", function () {
       sessionStorage.setItem(SESSION_ONLY_KEY, String(checkbox.checked));
@@ -300,46 +411,13 @@
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", handleRedirect, { once: true });
+    document.addEventListener("DOMContentLoaded", function () {
+      handleRedirect();
+      attachAppUrlListener();
+    }, { once: true });
   } else {
     handleRedirect();
+    attachAppUrlListener();
   }
-})();
-
-// --- Capacitor Android deep-link handoff (app.kala.ai://auth#credential=...) ---
-(function () {
-  function handleAppUrl(url) {
-    if (!url || url.indexOf("app.kala.ai://auth") !== 0) return;
-    var hashIndex = url.indexOf("#");
-    var queryIndex = url.indexOf("?");
-    var raw = hashIndex >= 0 ? url.slice(hashIndex + 1) : (queryIndex >= 0 ? url.slice(queryIndex + 1) : "");
-    var params = new URLSearchParams(raw);
-    var token = params.get("credential") || params.get("id_token") || params.get("token");
-    if (!token) return;
-    try { localStorage.setItem("kala_google_id_token", token); } catch (_) {}
-    if (typeof window.kalaVerifyGoogleToken === "function") {
-      Promise.resolve(window.kalaVerifyGoogleToken(token)).catch(function (err) {
-        console.error("Deep-link auth verify failed:", err);
-      });
-    }
-  }
-
-  function attachListener() {
-    var cap = window.Capacitor;
-    if (!cap || !cap.Plugins || !cap.Plugins.App || typeof cap.Plugins.App.addListener !== "function") return;
-    cap.Plugins.App.addListener("appUrlOpen", function (event) {
-      handleAppUrl(event && event.url);
-    });
-    if (typeof cap.Plugins.App.getLaunchUrl === "function") {
-      cap.Plugins.App.getLaunchUrl().then(function (res) {
-        if (res && res.url) handleAppUrl(res.url);
-      }).catch(function () {});
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", attachListener);
-  } else {
-    attachListener();
-  }
+  window.addEventListener("kala-capacitor-plugins-ready", attachAppUrlListener);
 })();

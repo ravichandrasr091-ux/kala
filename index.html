@@ -282,6 +282,20 @@
   </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="kala-google-redirect.js"></script>
+<script type="module">
+  if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+    window.kalaCapacitorPluginsReady = Promise.all([
+      import("https://esm.sh/@capacitor/app@6.0.0?bundle"),
+      import("https://esm.sh/@capacitor/browser@6.0.0?bundle")
+    ]).then(function (modules) {
+      window.KalaCapacitorPlugins = { App: modules[0].App, Browser: modules[1].Browser };
+      window.dispatchEvent(new Event("kala-capacitor-plugins-ready"));
+    }).catch(function (error) {
+      window.kalaCapacitorPluginError = error;
+      window.dispatchEvent(new Event("kala-capacitor-plugins-ready"));
+    });
+  }
+</script>
 <style id="kala-mobile-header-fix">
   @media (max-width: 640px) {
     header, nav, [class*="topbar"], [class*="header"] {
