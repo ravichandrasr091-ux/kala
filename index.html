@@ -280,6 +280,26 @@
     }
 
   </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style id="kala-mobile-header-fix">
+  @media (max-width: 640px) {
+    header, nav, [class*="topbar"], [class*="header"] {
+      gap: 6px !important;
+      padding-left: 10px !important;
+      padding-right: 10px !important;
+    }
+    header button, nav button {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      font-size: 11px !important;
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+    }
+    header [class*="quota"], header [class*="count"], header span.font-mono {
+      display: none !important;
+    }
+  }
+</style>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -305,11 +325,41 @@
 
     <div class="p-3 border-t line flex items-center justify-between text-xs">
       <div class="flex items-center gap-2 px-2 py-1.5 text-slate-200 truncate">
-        <span id="quotaDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span id="quotaText">1000/1000 today</span>
+        <span id="quotaDot" class="w-2 h-2 rounded-full bg-emerald-400 hidden"></span>
+        <span class="hidden"><span id="quotaText">1000/1000 today</span></span>
       </div>
       <button onclick="refreshUsage()" aria-label="Refresh daily quota" title="Refresh quota" class="min-w-[44px] min-h-[44px] text-[11px] text-slate-400 hover:text-white">Sync</button>
     </div>
+<!-- KALA_RAIL_V2_START -->
+      <div class="px-3 py-2 border-t border-white/10 space-y-0.5 text-[12px] text-slate-300">
+        <button type="button" onclick="kalaOpenDrawer('Library')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Library</span><span class="opacity-50">&#8599;</span></button>
+        <button type="button" onclick="kalaOpenDrawer('Images')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Images</span><span class="opacity-50">&#8599;</span></button>
+        <button type="button" onclick="kalaOpenDrawer('Scheduled')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Scheduled</span><span class="opacity-50">&#8599;</span></button>
+        <button type="button" onclick="kalaOpenDrawer('Notebooks')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Notebooks</span><span class="opacity-50">&#8599;</span></button>
+      </div>
+      <div class="relative px-3 py-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[12px]">
+        <div id="kalaAccountPopover" class="hidden absolute left-3 right-3 bottom-14 z-50 rounded-2xl bg-[#12141a] border border-white/15 p-3 shadow-2xl text-slate-200 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div id="kalaActiveName" class="font-semibold text-[13px] truncate">Ravichandra S R</div>
+              <div id="kalaActiveEmail" class="text-[11px] text-slate-400 truncate">Not signed in with Google</div>
+            </div>
+            <button type="button" onclick="kalaToggleAccountPop(false)" class="text-slate-400 hover:text-white px-1.5">✕</button>
+          </div>
+          <div id="kalaAccountList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+          <div class="pt-1 border-t border-white/10 flex flex-col gap-1.5">
+            <button type="button" onclick="kalaGoogleSignIn(false)" class="w-full py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-left text-[12px]">Sign in with Google</button>
+            <button type="button" onclick="kalaGoogleSignIn(true)" class="w-full py-1.5 px-2.5 rounded-lg border border-white/15 hover:bg-white/10 text-left text-[12px]">+ Add another Google account</button>
+            <button type="button" onclick="kalaSignOutAccount()" class="w-full py-1.5 px-2.5 rounded-lg text-rose-300 hover:bg-rose-500/10 text-left text-[12px]">Sign out</button>
+          </div>
+        </div>
+        <button type="button" onclick="kalaToggleAccountPop()" class="flex items-center gap-2 min-w-0 flex-1 text-left rounded-lg px-1.5 py-1 hover:bg-white/10">
+          <span id="kalaAvatarBadge" class="w-6 h-6 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-[11px] font-semibold shrink-0">R</span>
+          <span id="kalaDockName" class="truncate text-slate-200">Ravichandra</span>
+        </button>
+        <a href="settings.html" title="Open Kala Settings" aria-label="Open Kala Settings" class="w-8 h-8 rounded-lg border border-white/15 flex items-center justify-center text-slate-200 hover:bg-white/10 shrink-0">⚙</a>
+      </div>
+<!-- KALA_RAIL_V2_END -->
   </aside>
   <button id="railBackdrop" class="hidden fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden" aria-label="Close navigation menu" onclick="closeRail()"></button>
 
@@ -326,8 +376,9 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300">1000 / 1000 today</span>
-        <button onclick="clearCurrentChat()" class="text-xs px-3 py-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/5">Clear</button>
+        <span class="hidden"><span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300 hidden">1000 / 1000 today</span></span>
+        <button type="button" onclick="openKalaSettings()" class="text-xs px-3 py-1.5 rounded-full text-slate-200 hover:text-white border border-white/15 hover:bg-white/[0.08] transition">Settings</button>
+          <button onclick="clearCurrentChat()" class="text-xs px-3 py-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/5">Clear</button>
       </div>
     </header>
 
@@ -346,7 +397,7 @@
               <button type="button" role="menuitem" onclick="openAttachmentPicker('image')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="m4 17 5-5 3.5 3.5L16 12l4 4"/></svg><span>Upload image</span></button>
               <button type="button" role="menuitem" onclick="openAttachmentPicker('file')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 3v7h7M8 14h8m-8 4h8"/></svg><span>Upload file</span></button>
             </div>
-            <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" onchange="handleFiles(this.files)" />
+            <input id="imageInput" type="file" accept="image/*" multiple class="hidden" onchange="handleFiles(this.files)" />
             <input id="fileInput" type="file" accept=".txt,.md,.markdown,.csv,.json,.js,.mjs,.cjs,.ts,.tsx,.jsx,.css,.html,.htm,.xml,.yaml,.yml,.py,.java,.c,.cpp,.h,.cs,.go,.rs,.sql,.sh,.ps1,.log,.svg,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf" multiple class="hidden" onchange="handleFiles(this.files)" />
           </div>
           <button id="voiceButton" onclick="toggleVoiceInput()" aria-label="Start voice input" title="Voice input" class="min-w-[44px] min-h-[44px] rounded-full text-slate-300 hover:text-white hover:bg-white/5 flex items-center justify-center shrink-0">
@@ -584,6 +635,7 @@
     }
   }
   function renderResearchAnswer(answer, sources) {
+      answer = String(answer || "").replace(/\s+\d+(?=[.!?]?\s*$)/g, "");
     const numberedCitations = String(answer || "").replace(/【(\d+)(?:†[^】]*)?】/g, "[$1]");
     const markdown = numberedCitations.replace(/\[(\d+)\]/g, (citation, number) => {
       const href = safeResearchUrl(sources?.[Number(number) - 1]?.url);
@@ -593,14 +645,19 @@
   }
   function researchSourcesList(sources) {
     if (!Array.isArray(sources) || !sources.length) return "";
-    const items = sources.map(source => {
+    const items = sources.map((source, idx) => {
       const href = safeResearchUrl(source?.url);
-      if (!href) return "";
-      const label = source.source_type === "social" ? "Social" : "Web";
-      return `<li class="flex items-start gap-2"><span class="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] text-slate-400">${label}</span><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="min-w-0 break-words text-blue-200 hover:underline">${escapeHtml(source.title || href)}</a></li>`;
-    }).filter(Boolean);
-    if (!items.length) return "";
-    return `<section class="rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3"><h3 class="mb-2 text-xs font-medium text-slate-300">Sources</h3><ol class="space-y-2 text-xs">${items.join("")}</ol></section>`;
+      const label = escapeHtml(source?.title || href || `Source ${idx + 1}`);
+      const badge = source?.source_type === "social" ? "Social" : "Web";
+      const badgeCls = source?.source_type === "social"
+        ? "bg-sky-500/15 text-sky-300 border-sky-400/20"
+        : "bg-white/[0.06] text-zinc-300 border-white/[0.08]";
+      const linkHtml = href
+        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-zinc-200 hover:text-white underline-offset-2 hover:underline truncate">${label}</a>`
+        : `<span class="text-zinc-300 truncate">${label}</span>`;
+      return `<li class="flex items-center gap-2 text-xs py-1"><span class="shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${badgeCls}">${badge}</span>${linkHtml}</li>`;
+    }).join("");
+    return `<details class="mt-2.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2"><summary class="cursor-pointer list-none text-xs text-zinc-400 hover:text-zinc-200 select-none">Sources (${sources.length})</summary><ul class="mt-2 space-y-0.5 border-t border-white/[0.06] pt-2">${items}</ul></details>`;
   }
   function setComposerNotice(message) {
     state.attachmentError = message;
@@ -744,6 +801,9 @@
         element.onerror = () => reject(new Error("Image could not be decoded."));
         element.src = objectUrl;
       });
+      if (image.naturalWidth * image.naturalHeight > 40000000) {
+        throw new Error("Image dimensions are too large for safe preview.");
+      }
       const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -769,7 +829,7 @@
     for (const file of Array.from(fileList || [])) {
       const extension = file.name.split(".").pop().toLowerCase();
       try {
-        if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+        if (file.type.startsWith("image/") && file.type !== "image/svg+xml") {
           if (file.size > 20 * 1024 * 1024) {
             notices.push(`${file.name}: images over 20 MB are not attached.`);
             continue;
@@ -809,7 +869,7 @@
       const preview = attachment.kind === "image"
         ? `<img src="${escapeHtml(attachment.dataUrl)}" alt="" />`
         : `<span class="grid h-[26px] w-[26px] place-items-center rounded-md bg-white/10 text-[8px] uppercase text-slate-300">File</span>`;
-      return `<span class="attachment-chip inline-flex items-center gap-2 rounded-xl bg-white/[0.08] py-1 pl-1 pr-1.5 text-xs text-slate-200">${preview}<span class="truncate">${escapeHtml(attachment.name)}</span><button type="button" class="min-h-[44px] min-w-[44px] rounded-full hover:bg-white/10" aria-label="Remove ${escapeHtml(attachment.name)}" onclick="removeAttachment(${i})">×</button></span>`;
+      return `<span class="attachment-chip inline-flex items-center gap-2 rounded-xl bg-white/[0.08] py-1 pl-1 pr-1.5 text-xs text-slate-200">${preview}<span class="min-w-0 truncate">${escapeHtml(attachment.name)}</span><button type="button" class="min-h-[44px] min-w-[44px] rounded-full hover:bg-white/10" aria-label="Remove ${escapeHtml(attachment.name)}" onclick="removeAttachment(${i})">×</button></span>`;
     }).join("");
     attachmentStatus.textContent = state.attachmentError;
     attachmentStatus.classList.toggle("hidden", !state.attachmentError);
@@ -928,7 +988,7 @@
 
   function render() {
     historyList.innerHTML = state.chats.map(c =>
-      `<div onclick="state.activeId='${c.id}'; closeRail(); render();" class="group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${c.id === state.activeId ? 'bg-white/[0.10] text-white' : 'text-slate-400 hover:bg-white/5'}">
+      `<div data-chat-id="${c.id}" onclick="state.activeId='${c.id}'; closeRail(); render();" class="group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${c.id === state.activeId ? 'bg-white/[0.10] text-white' : 'text-slate-400 hover:bg-white/5'}">
         <span class="truncate">${c.title}</span><button onclick="deleteChat('${c.id}', event)" class="opacity-0 group-hover:opacity-75 ml-2">×</button>
       </div>`
     ).join("");
@@ -970,8 +1030,760 @@
   renderQuota(); refreshUsage();
   if (!state.chats.length) newChat(); else { state.activeId = state.chats[0].id; render(); }
 </script>
+<div id="kalaSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" onclick="if(event.target===this)closeKalaSettings()">
+  <div class="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#121318] text-slate-100 shadow-2xl overflow-hidden">
+    <div class="flex items-center justify-between border-b border-white/10 px-5 py-4">
+      <div>
+        <h2 class="text-base font-semibold text-white">Kala Settings</h2>
+        <p class="text-xs text-slate-400">Usage, personalization, background routing, voice, and privacy</p>
+      </div>
+      <button type="button" onclick="closeKalaSettings()" class="rounded-lg px-2.5 py-1 text-xs text-slate-400 hover:bg-white/10 hover:text-white">Close</button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-[180px_1fr] max-h-[75vh]">
+      <div class="border-b sm:border-b-0 sm:border-r border-white/10 p-2 space-y-1 text-xs">
+        <button type="button" data-stab="usage" onclick="switchKalaSettingsTab('usage')" class="kala-stab w-full text-left rounded-lg px-3 py-2 bg-white/10 text-white">Usage &amp; Status</button>
+        <button type="button" data-stab="personal" onclick="switchKalaSettingsTab('personal')" class="kala-stab w-full text-left rounded-lg px-3 py-2 text-slate-400 hover:bg-white/5 hover:text-white">Personalization</button>
+        <button type="button" data-stab="routing" onclick="switchKalaSettingsTab('routing')" class="kala-stab w-full text-left rounded-lg px-3 py-2 text-slate-400 hover:bg-white/5 hover:text-white">Routing &amp; Media</button>
+        <button type="button" data-stab="privacy" onclick="switchKalaSettingsTab('privacy')" class="kala-stab w-full text-left rounded-lg px-3 py-2 text-slate-400 hover:bg-white/5 hover:text-white">Data &amp; Privacy</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-sm">
+        <div id="stab-usage" class="kala-spanel space-y-3 hidden">
+          <div class="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-1.5 text-xs">
+            <div class="flex justify-between"><span class="text-slate-400">Daily Quota</span><span id="ksQuotaVal" class="font-mono text-emerald-300 hidden">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Worker Health</span><span id="ksHealthVal" class="font-mono text-slate-200">Checking...</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Model Alias</span><span class="font-mono text-slate-200">kala:latest</span></div>
+          </div>
+          <button type="button" onclick="if(typeof refreshUsage==='function')refreshUsage();loadKalaHealth();" class="rounded-lg border border-white/15 px-3 py-1.5 text-xs hover:bg-white/10">Refresh status</button>
+        </div>
+        <div id="stab-personal" class="kala-spanel hidden space-y-3">
+          <label class="block text-xs text-slate-400">Tone preset</label>
+          <select id="ksTone" class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-white">
+            <option value="concise">Concise</option>
+            <option value="balanced">Balanced</option>
+            <option value="deep">Deep &amp; Technical</option>
+          </select>
+          <label class="block text-xs text-slate-400">Custom instructions (saved locally)</label>
+          <textarea id="ksInstructions" rows="4" placeholder="How should Kala respond to you?" class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-white"></textarea>
+        </div>
+        <div id="stab-routing" class="kala-spanel hidden space-y-3 text-xs">
+          <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Auto-route image prompts</span><input id="ksAutoImg" type="checkbox" class="accent-indigo-400"></label>
+          <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Auto-route deep research</span><input id="ksAutoResearch" type="checkbox" class="accent-indigo-400"></label>
+          <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Read responses aloud (browser voice)</span><input id="ksVoice" type="checkbox" class="accent-indigo-400"></label>
+        </div>
+        <div id="stab-privacy" class="kala-spanel hidden space-y-3 text-xs">
+          <p class="text-slate-400">Chats and preferences stay in your browser. API keys stay server-side on Cloudflare Workers.</p>
+          <div class="flex flex-wrap gap-2">
+            <div class="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-300 font-medium">Google Account &amp; Cloud Backup</span>
+              <span id="ksAuthStatus" class="text-[11px] font-mono text-slate-400">Signed out</span>
+            </div>
+            <div id="ksGoogleBtnWrap" class="min-h-[38px]"></div>
+            <div id="ksCloudActions" class="hidden flex-wrap gap-2">
+              <button type="button" onclick="backupKalaToCloud()" class="rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 px-3 py-1.5 hover:bg-indigo-500/30">Backup now</button>
+              <button type="button" onclick="restoreKalaFromCloud()" class="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Restore backup</button>
+              <button type="button" onclick="signOutKalaGoogle()" class="rounded-lg border border-rose-500/30 text-rose-300 px-3 py-1.5 hover:bg-rose-500/10">Sign out</button>
+            </div>
+            <p id="ksBackupMsg" class="text-[11px] text-slate-400 hidden"></p>
+          </div>
+<button type="button" onclick="exportKalaChats()" class="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10">Export chats (JSON)</button>
+            <button type="button" onclick="if(confirm('Clear all local chats?')){localStorage.removeItem('kala_chats_v6');location.reload();}" class="rounded-lg border border-rose-500/30 text-rose-300 px-3 py-1.5 hover:bg-rose-500/10">Delete all local chats</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center justify-end gap-2 border-t border-white/10 px-5 py-3 bg-white/[0.02]">
+      <button type="button" onclick="closeKalaSettings()" class="rounded-lg px-3 py-1.5 text-xs text-slate-400 hover:text-white">Cancel</button>
+      <button type="button" onclick="saveKalaSettings()" class="rounded-lg bg-white text-black font-medium px-4 py-1.5 text-xs hover:bg-slate-200">Save</button>
+    </div>
+  </div>
+</div>
+<script>
+const KALA_PREFS_KEY = "kala_prefs_v1";
+function getKalaPrefs() {
+  try { return Object.assign({ tone: "balanced", instructions: "", autoImg: true, autoResearch: true, voice: false }, JSON.parse(localStorage.getItem(KALA_PREFS_KEY) || "{}")); }
+  catch (e) { return { tone: "balanced", instructions: "", autoImg: true, autoResearch: true, voice: false }; }
+}
+function openKalaSettings() {
+  const p = getKalaPrefs();
+  document.getElementById("ksTone").value = p.tone;
+  document.getElementById("ksInstructions").value = p.instructions;
+  document.getElementById("ksAutoImg").checked = !!p.autoImg;
+  document.getElementById("ksAutoResearch").checked = !!p.autoResearch;
+  document.getElementById("ksVoice").checked = !!p.voice;
+  const rem = Math.max(0, (Number(state && state.quota && state.quota.limit) || 1000) - (Number(state && state.quota && state.quota.used) || 0));
+  document.getElementById("ksQuotaVal").textContent = rem + " / " + (Number(state && state.quota && state.quota.limit) || 1000) + " remaining";
+  switchKalaSettingsTab("usage");
+  loadKalaHealth();
+  const m = document.getElementById("kalaSettingsModal");
+  m.classList.remove("hidden"); m.classList.add("flex");
+}
+function closeKalaSettings() {
+  const m = document.getElementById("kalaSettingsModal");
+  m.classList.add("hidden"); m.classList.remove("flex");
+}
+function switchKalaSettingsTab(tab) {
+  document.querySelectorAll(".kala-spanel").forEach(function(el) { el.classList.add("hidden"); });
+  var panel = document.getElementById("stab-" + tab);
+  if (panel) panel.classList.remove("hidden");
+  document.querySelectorAll(".kala-stab").forEach(function(btn) {
+    var active = btn.dataset.stab === tab;
+    btn.classList.toggle("bg-white/10", active);
+    btn.classList.toggle("text-white", active);
+    btn.classList.toggle("text-slate-400", !active);
+  });
+}
+async function loadKalaHealth() {
+  var el = document.getElementById("ksHealthVal");
+  try {
+    var r = await fetch("https://kala-ai.ravichandrasr091.workers.dev/health");
+    var d = await r.json();
+    el.textContent = d.ok ? ("Online (search=" + d.hasSearch + ", img=" + d.hasImageGeneration + ")") : "Degraded";
+  } catch (e) { el.textContent = "Unreachable"; }
+}
+function saveKalaSettings() {
+  var p = {
+    tone: document.getElementById("ksTone").value,
+    instructions: document.getElementById("ksInstructions").value.trim(),
+    autoImg: document.getElementById("ksAutoImg").checked,
+    autoResearch: document.getElementById("ksAutoResearch").checked,
+    voice: document.getElementById("ksVoice").checked
+  };
+  localStorage.setItem(KALA_PREFS_KEY, JSON.stringify(p));
+  closeKalaSettings();
+}
+function exportKalaChats() {
+  var blob = new Blob([localStorage.getItem("kala_chats_v6") || "[]"], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "kala-chats-backup.json";
+  a.click();
+}
+</script>
+<script>
+const KALA_GOOGLE_CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
+const KALA_AUTH_KEY = "kala_google_auth_v1";
+const KALA_BACKUP_URL = "https://kala-ai.ravichandrasr091.workers.dev/v1/backup";
+
+function getKalaAuth() {
+  try { return JSON.parse(localStorage.getItem(KALA_AUTH_KEY) || "null"); } catch (e) { return null; }
+}
+function renderKalaAuthUI() {
+  var auth = getKalaAuth();
+  var statusEl = document.getElementById("ksAuthStatus");
+  var actionsEl = document.getElementById("ksCloudActions");
+  var btnWrap = document.getElementById("ksGoogleBtnWrap");
+  if (!statusEl || !actionsEl || !btnWrap) return;
+  if (auth && auth.token) {
+    statusEl.textContent = auth.email || "Signed in";
+    statusEl.className = "text-[11px] font-mono text-emerald-300";
+    actionsEl.classList.remove("hidden"); actionsEl.classList.add("flex");
+    btnWrap.innerHTML = "";
+  } else {
+    statusEl.textContent = "Signed out";
+    statusEl.className = "text-[11px] font-mono text-slate-400";
+    actionsEl.classList.add("hidden"); actionsEl.classList.remove("flex");
+    if (window.google && google.accounts && google.accounts.id && KALA_GOOGLE_CLIENT_ID.indexOf("YOUR_") !== 0) {
+      google.accounts.id.initialize({
+        client_id: KALA_GOOGLE_CLIENT_ID,
+        callback: function(res) {
+          var payload = {};
+          try { payload = JSON.parse(atob(res.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) {}
+          localStorage.setItem(KALA_AUTH_KEY, JSON.stringify({ token: res.credential, email: payload.email || "Google User", name: payload.name || "" }));
+          renderKalaAuthUI();
+        }
+      });
+      btnWrap.innerHTML = "";
+      google.accounts.id.renderButton(btnWrap, { theme: "filled_black", size: "medium", shape: "pill" });
+    }
+  }
+}
+function signOutKalaGoogle() {
+  localStorage.removeItem(KALA_AUTH_KEY);
+  renderKalaAuthUI();
+}
+function setKalaBackupMsg(text, isErr) {
+  var el = document.getElementById("ksBackupMsg");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "text-[11px] " + (isErr ? "text-rose-300" : "text-emerald-300");
+  el.classList.remove("hidden");
+}
+async function backupKalaToCloud() {
+  var auth = getKalaAuth();
+  if (!auth || !auth.token) return setKalaBackupMsg("Sign in with Google first.", true);
+  setKalaBackupMsg("Backing up...", false);
+  try {
+    var body = JSON.stringify({
+      chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
+      prefs: JSON.parse(localStorage.getItem("kala_prefs_v1") || "{}"),
+      updatedAt: new Date().toISOString()
+    });
+    var r = await fetch(KALA_BACKUP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + auth.token },
+      body: body
+    });
+    if (!r.ok) return setKalaBackupMsg("Backup failed (HTTP " + r.status + ").", true);
+    setKalaBackupMsg("Backup saved to cloud.", false);
+  } catch (e) { setKalaBackupMsg("Network error during backup.", true); }
+}
+async function restoreKalaFromCloud() {
+  var auth = getKalaAuth();
+  if (!auth || !auth.token) return setKalaBackupMsg("Sign in with Google first.", true);
+  setKalaBackupMsg("Restoring...", false);
+  try {
+    var r = await fetch(KALA_BACKUP_URL, { headers: { "Authorization": "Bearer " + auth.token } });
+    if (!r.ok) return setKalaBackupMsg("No backup found or auth expired (HTTP " + r.status + ").", true);
+    var d = await r.json();
+    if (Array.isArray(d.chats)) localStorage.setItem("kala_chats_v6", JSON.stringify(d.chats));
+    if (d.prefs && typeof d.prefs === "object") localStorage.setItem("kala_prefs_v1", JSON.stringify(d.prefs));
+    setKalaBackupMsg("Restored! Reloading...", false);
+    setTimeout(function() { location.reload(); }, 700);
+  } catch (e) { setKalaBackupMsg("Network error during restore.", true); }
+}
+var _origOpenKalaSettings = window.openKalaSettings;
+if (typeof _origOpenKalaSettings === "function") {
+  window.openKalaSettings = function() {
+    _origOpenKalaSettings.apply(this, arguments);
+    renderKalaAuthUI();
+  };
+}
+</script>
+<div id="kalaAuthGate" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+  <div class="w-full max-w-md rounded-2xl border border-white/10 bg-[#121318] p-6 text-slate-100 shadow-2xl space-y-4">
+    <div class="space-y-1">
+      <div class="text-xs font-mono uppercase tracking-wider text-indigo-300">Kala AI</div>
+      <h2 id="kalaAuthTitle" class="text-xl font-semibold text-white">Log in to Kala</h2>
+      <p id="kalaAuthSub" class="text-xs text-slate-400">Open to everyone. Sign in or create an account to chat.</p>
+    </div>
+
+    <!-- Mode Switch Tabs -->
+    <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/40 p-1 text-xs">
+      <button type="button" id="tabLogin" onclick="setKalaAuthMode('login')" class="rounded-lg py-1.5 font-medium bg-white/10 text-white">Log in</button>
+      <button type="button" id="tabSignup" onclick="setKalaAuthMode('signup')" class="rounded-lg py-1.5 font-medium text-slate-400 hover:text-white">Sign up</button>
+      <button type="button" id="tabReset" onclick="setKalaAuthMode('reset')" class="rounded-lg py-1.5 font-medium text-slate-400 hover:text-white">Reset</button>
+    </div>
+
+    <form onsubmit="handleKalaAuthSubmit(event)" class="space-y-2.5">
+      <input id="kalaAuthName" type="text" placeholder="Full name"
+        class="hidden w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
+      <input id="kalaAuthEmail" type="email" placeholder="you@example.com" required
+        class="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
+      <input id="kalaAuthPassword" type="password" placeholder="Password"
+        class="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60">
+      <input id="kalaAuthOtp" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP code"
+        class="hidden w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400/60 font-mono tracking-widest">
+
+      <div id="kalaRememberRow" class="flex items-center justify-between text-[11px] text-slate-400">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input id="kalaSessionOnlyCheckbox" type="checkbox" class="accent-indigo-400">
+          <span>This session only</span>
+        </label>
+        <button type="button" onclick="setKalaAuthMode('reset')" class="text-indigo-300 hover:underline">Forgot password?</button>
+      </div>
+
+      <button type="submit" id="kalaAuthSubmitBtn"
+        class="w-full rounded-xl bg-white text-black font-medium py-2.5 text-xs hover:bg-slate-200 transition">
+        Log in
+      </button>
+    </form>
+
+    <div class="flex items-center gap-3 text-[11px] text-slate-500">
+      <div class="h-px flex-1 bg-white/10"></div>
+      <span>or</span>
+      <div class="h-px flex-1 bg-white/10"></div>
+    </div>
+
+    <div id="kalaGateGoogleBtn" class="min-h-[40px] flex items-center justify-center"></div>
+    <p id="kalaGateHint" class="text-[11px] text-slate-400 text-center min-h-[14px]"></p>
+  </div>
+</div>
+
+<script>
+(function() {
+  var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
+  var LOCAL_KEY = "kala_google_auth_v1";
+  var SESSION_KEY = "kala_google_auth_session_v1";
+  var mode = "login";
+
+  function readAuth() {
+    try { var s = sessionStorage.getItem(SESSION_KEY); if (s) return JSON.parse(s); } catch (e) {}
+    try { var l = localStorage.getItem(LOCAL_KEY); if (l) return JSON.parse(l); } catch (e) {}
+    return null;
+  }
+
+  function writeAuth(obj, sessionOnly) {
+    localStorage.removeItem(LOCAL_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
+    if (sessionOnly) sessionStorage.setItem(SESSION_KEY, JSON.stringify(obj));
+    else localStorage.setItem(LOCAL_KEY, JSON.stringify(obj));
+  }
+
+  window.getKalaAuth = readAuth;
+
+  window.setKalaAuthMode = function(nextMode) {
+    mode = nextMode;
+    var title = document.getElementById("kalaAuthTitle");
+    var sub = document.getElementById("kalaAuthSub");
+    var nameEl = document.getElementById("kalaAuthName");
+    var passEl = document.getElementById("kalaAuthPassword");
+    var otpEl = document.getElementById("kalaAuthOtp");
+    var remRow = document.getElementById("kalaRememberRow");
+    var btn = document.getElementById("kalaAuthSubmitBtn");
+    var hint = document.getElementById("kalaGateHint");
+
+    ["login", "signup", "reset"].forEach(function(m) {
+      var tab = document.getElementById("tab" + m.charAt(0).toUpperCase() + m.slice(1));
+      if (!tab) return;
+      var active = m === mode;
+      tab.className = "rounded-lg py-1.5 font-medium " + (active ? "bg-white/10 text-white" : "text-slate-400 hover:text-white");
+    });
+
+    if (hint) hint.textContent = "";
+    if (mode === "login") {
+      title.textContent = "Log in to Kala";
+      sub.textContent = "Use your email & password, or continue with Google.";
+      nameEl.classList.add("hidden");
+      passEl.classList.remove("hidden");
+      otpEl.classList.add("hidden");
+      remRow.classList.remove("hidden");
+      btn.textContent = "Log in";
+    } else if (mode === "signup") {
+      title.textContent = "Create your Kala account";
+      sub.textContent = "Sign up with email verification (OTP) or Google.";
+      nameEl.classList.remove("hidden");
+      passEl.classList.remove("hidden");
+      otpEl.classList.add("hidden");
+      remRow.classList.remove("hidden");
+      btn.textContent = "Send OTP & Sign up";
+    } else {
+      title.textContent = "Reset password";
+      sub.textContent = "Enter your email to receive a reset link or OTP.";
+      nameEl.classList.add("hidden");
+      passEl.classList.add("hidden");
+      otpEl.classList.add("hidden");
+      remRow.classList.add("hidden");
+      btn.textContent = "Send reset email";
+    }
+  };
+
+  window.handleKalaAuthSubmit = function(e) {
+    e.preventDefault();
+    var hint = document.getElementById("kalaGateHint");
+    var email = (document.getElementById("kalaAuthEmail").value || "").trim();
+    if (!email) return;
+    if (hint) {
+      hint.textContent = "Connect Supabase Auth or a Worker email API (e.g., Resend) to enable live OTP & password reset for " + email + ".";
+      hint.className = "text-[11px] text-amber-300 text-center min-h-[14px]";
+    }
+  };
+
+  function handleCredential(res) {
+    var sessionOnly = !!(document.getElementById("kalaSessionOnlyCheckbox") && document.getElementById("kalaSessionOnlyCheckbox").checked);
+    var payload = {};
+    try { payload = JSON.parse(atob(res.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) {}
+    writeAuth({
+      provider: "google",
+      token: res.credential,
+      email: payload.email || "Google User",
+      name: payload.name || "",
+      sessionOnly: sessionOnly
+    }, sessionOnly);
+    var gate = document.getElementById("kalaAuthGate");
+    if (gate) { gate.classList.add("hidden"); gate.classList.remove("flex"); }
+    if (typeof window.renderKalaAuthUI === "function") window.renderKalaAuthUI();
+  }
+
+  function mountGoogleButtons() {
+    var hint = document.getElementById("kalaGateHint");
+    var gateWrap = document.getElementById("kalaGateGoogleBtn");
+    var modalWrap = document.getElementById("ksGoogleBtnWrap");
+    if (!CLIENT_ID || CLIENT_ID.indexOf("PASTE_") === 0 || CLIENT_ID.indexOf("YOUR_") === 0) {
+      if (hint) hint.textContent = "Paste your real Google OAuth Client ID to show the Google button.";
+      return;
+    }
+    if (!window.google || !google.accounts || !google.accounts.id) return;
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: handleCredential });
+    if (gateWrap) {
+      gateWrap.innerHTML = "";
+      google.accounts.id.renderButton(gateWrap, { theme: "filled_black", size: "large", width: 320, shape: "pill" });
+    }
+    if (modalWrap && !readAuth()) {
+      modalWrap.innerHTML = "";
+      google.accounts.id.renderButton(modalWrap, { theme: "filled_black", size: "medium", shape: "pill" });
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", function() {
+    var tries = 0;
+    var timer = setInterval(function() {
+      tries++;
+      mountGoogleButtons();
+      if ((window.google && google.accounts && google.accounts.id) || tries > 20) clearInterval(timer);
+    }, 250);
+
+    if (!readAuth()) {
+      var gate = document.getElementById("kalaAuthGate");
+      if (gate) { gate.classList.remove("hidden"); gate.classList.add("flex"); }
+      window.setKalaAuthMode("login");
+    }
+  });
+})();
+</script>
+<script>
+(function() {
+  function updateTopSignOut() {
+    var outBtn = document.getElementById("kalaTopSignOutBtn");
+    var authBtn = document.getElementById("kalaTopAuthBtn");
+    var auth = typeof window.getKalaAuth === "function" ? window.getKalaAuth() : null;
+    if (outBtn) {
+      if (auth && (auth.token || auth.email)) outBtn.classList.remove("hidden");
+      else outBtn.classList.add("hidden");
+    }
+    if (authBtn) {
+      if (auth && auth.email) {
+        authBtn.textContent = auth.email.split("@")[0];
+      } else {
+        authBtn.textContent = "Log in";
+      }
+    }
+  }
+  var origSignOut = window.signOutKalaGoogle;
+  window.signOutKalaGoogle = function() {
+    if (typeof origSignOut === "function") origSignOut();
+    localStorage.removeItem("kala_google_auth_v1");
+    sessionStorage.removeItem("kala_google_auth_session_v1");
+    updateTopSignOut();
+  };
+  setInterval(updateTopSignOut, 500);
+  window.addEventListener("DOMContentLoaded", updateTopSignOut);
+})();
+</script>
+
+
+<script>
+(function() {
+  // --- Inline Send <-> Stop Button Swap ---
+  var controllers = new Set();
+  var savedState = new WeakMap();
+
+  function getComposerSendButton() {
+    var input = document.querySelector('textarea[placeholder*="Kala" i], textarea, input[placeholder*="Kala" i]');
+    var container = input ? (input.closest('form') || (input.parentElement && input.parentElement.parentElement) || document) : document;
+    var candidates = Array.from(container.querySelectorAll('button'));
+    if (!candidates.length) candidates = Array.from(document.querySelectorAll('button'));
+    for (var i = candidates.length - 1; i >= 0; i--) {
+      var b = candidates[i];
+      var label = ((b.getAttribute("aria-label") || "") + " " + (b.title || "") + " " + (b.id || "")).toLowerCase();
+      if (/mic|voice|attach|upload|settings|clear|new chat/.test(label) && !/send|submit|stop/.test(label)) continue;
+      var rect = b.getBoundingClientRect();
+      if (rect.width >= 28 && rect.height >= 28) return b;
+    }
+    return candidates[candidates.length - 1] || null;
+  }
+
+  function renderStopState(active) {
+    var btn = getComposerSendButton();
+    if (!btn) return;
+    if (active) {
+      if (!savedState.has(btn)) {
+        savedState.set(btn, {
+          html: btn.innerHTML,
+          title: btn.getAttribute("title"),
+          aria: btn.getAttribute("aria-label")
+        });
+      }
+      btn.disabled = false;
+      btn.dataset.kalaStopActive = "1";
+      btn.setAttribute("title", "Stop generating");
+      btn.setAttribute("aria-label", "Stop generating");
+      btn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:currentColor;"></span>';
+    } else {
+      var prev = savedState.get(btn);
+      if (prev) {
+        btn.innerHTML = prev.html;
+        if (prev.title !== null) btn.setAttribute("title", prev.title); else btn.removeAttribute("title");
+        if (prev.aria !== null) btn.setAttribute("aria-label", prev.aria); else btn.removeAttribute("aria-label");
+        savedState.delete(btn);
+      }
+      delete btn.dataset.kalaStopActive;
+    }
+  }
+
+  window.stopKalaGeneration = function() {
+    controllers.forEach(function(c) { try { c.abort(); } catch (e) {} });
+    controllers.clear();
+    renderStopState(false);
+  };
+
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest('button[data-kala-stop-active="1"]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.stopKalaGeneration();
+  }, true);
+
+  var _prevFetch = window.fetch;
+  window.fetch = function(input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    var isGen = /\/v1\/(chat\/completions|research|responses)/.test(url);
+    if (!isGen) return _prevFetch.apply(this, arguments);
+
+    var controller = new AbortController();
+    var opts = Object.assign({}, init || {});
+    if (opts.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener("abort", function() { controller.abort(); }, { once: true });
+    }
+    opts.signal = controller.signal;
+
+    controllers.add(controller);
+    renderStopState(true);
+
+    return _prevFetch.call(this, input, opts).finally(function() {
+      controllers.delete(controller);
+      renderStopState(controllers.size > 0);
+    });
+  };
+
+  // --- Top-bar Sign out sync ---
+  function updateTopSignOut() {
+    var outBtn = document.getElementById("kalaTopSignOutBtn");
+    var authBtn = document.getElementById("kalaTopAuthBtn");
+    var auth = typeof window.getKalaAuth === "function" ? window.getKalaAuth() : null;
+    if (outBtn) {
+      if (auth && (auth.token || auth.email)) outBtn.classList.remove("hidden");
+      else outBtn.classList.add("hidden");
+    }
+    if (authBtn) {
+      authBtn.textContent = (auth && auth.email) ? auth.email.split("@")[0] : "Log in";
+    }
+  }
+  setInterval(updateTopSignOut, 600);
+  window.addEventListener("DOMContentLoaded", updateTopSignOut);
+})();
+</script><!-- /kala-stop -->
+<script>
+(function() {
+  var STORE_KEY = "kala_threads_v1";
+  var ACTIVE_KEY = "kala_active_thread_v1";
+  var WORKER_URL = "https://kala-ai.ravichandrasr091.workers.dev";
+
+  function loadThreads() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+
+  function saveThreads(threads) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(threads.slice(0, 50))); } catch (e) {}
+  }
+
+  function scrapeCurrentMessages() {
+    var msgs = [];
+    var main = document.querySelector("main") || document.body;
+    var nodes = main.querySelectorAll("[data-role], .message, [class*='chat-msg'], [class*='bubble']");
+    if (nodes.length) {
+      nodes.forEach(function(n) {
+        var text = (n.innerText || "").trim();
+        if (!text || text === "Thinking...") return;
+        var role = (n.getAttribute("data-role") || (/user/i.test(n.className) ? "user" : "assistant"));
+        msgs.push({ role: role, content: text.slice(0, 4000) });
+      });
+    }
+    return msgs;
+  }
+
+  function syncActiveThread() {
+    var msgs = scrapeCurrentMessages();
+    if (!msgs.length) return;
+    var threads = loadThreads();
+    var activeId = localStorage.getItem(ACTIVE_KEY);
+    if (!activeId) {
+      activeId = "t_" + Date.now();
+      localStorage.setItem(ACTIVE_KEY, activeId);
+    }
+    var firstUser = msgs.find(function(m) { return m.role === "user"; });
+    var title = (firstUser ? firstUser.content : msgs[0].content).replace(/\s+/g, " ").slice(0, 42) || "Untitled chat";
+    var idx = threads.findIndex(function(t) { return t.id === activeId; });
+    var entry = { id: activeId, title: title, updatedAt: Date.now(), messages: msgs };
+    if (idx >= 0) threads[idx] = entry; else threads.unshift(entry);
+    saveThreads(threads);
+  }
+
+  window.kalaGetThreads = loadThreads;
+  window.kalaExportThreads = function() {
+    var blob = new Blob([JSON.stringify(loadThreads(), null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kala-chat-history.json";
+    a.click();
+  };
+
+  window.kalaSyncBackup = async function(idToken) {
+    if (!idToken) return false;
+    var payload = { updatedAt: Date.now(), threads: loadThreads() };
+    var res = await fetch(WORKER_URL + "/v1/backup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      body: JSON.stringify(payload)
+    });
+    return res.ok;
+  };
+
+  // Start a fresh thread ID whenever New chat is clicked
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt === "new chat" || txt === "+") {
+      syncActiveThread();
+      localStorage.setItem(ACTIVE_KEY, "t_" + Date.now());
+      return;
+    }
+    var label = ((btn.getAttribute("aria-label") || "") + " " + (btn.title || "") + " " + txt).trim();
+    if (!/\b(clear|delete chat|delete history)\b/.test(label)) return;
+    if (btn.dataset.kalaConfirmed === "1") {
+      delete btn.dataset.kalaConfirmed;
+      var activeId = localStorage.getItem(ACTIVE_KEY);
+      saveThreads(loadThreads().filter(function(t) { return t.id !== activeId; }));
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    btn.dataset.kalaConfirmed = "1";
+    var orig = btn.textContent;
+    btn.textContent = "Confirm";
+    setTimeout(function() {
+      if (btn.dataset.kalaConfirmed === "1") {
+        delete btn.dataset.kalaConfirmed;
+        btn.textContent = orig;
+      }
+    }, 3500);
+  }, true);
+
+  setInterval(syncActiveThread, 3000);
+  window.addEventListener("beforeunload", syncActiveThread);
+})();
+</script><!-- /kala-history-guard -->
+<!-- KALA_DRAWER_HELPER_START -->
+<style>@media print { #rail, #mainHeader, #artifactDrawer, #kalaAccountPopover, form { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }</style>
+<script>
+(function() {
+  var ACCT_KEY = "kala_accounts_v1";
+  var ACTIVE_KEY = "kala_active_account_v1";
+
+  function loadAccounts() {
+    try { return JSON.parse(localStorage.getItem(ACCT_KEY) || "[]"); } catch(_) { return []; }
+  }
+  function saveAccounts(list) {
+    try { localStorage.setItem(ACCT_KEY, JSON.stringify(list.slice(0, 10))); } catch(_) {}
+  }
+
+  function renderAccountDock() {
+    var list = loadAccounts();
+    var activeEmail = localStorage.getItem(ACTIVE_KEY) || "";
+    var active = list.find(function(a){ return a.email === activeEmail; }) || list[0] || { name: "Ravichandra S R", email: "" };
+    var badge = document.getElementById("kalaAvatarBadge");
+    var dockName = document.getElementById("kalaDockName");
+    var popName = document.getElementById("kalaActiveName");
+    var popEmail = document.getElementById("kalaActiveEmail");
+    var box = document.getElementById("kalaAccountList");
+    var label = (active.name || active.email || "Ravichandra").trim();
+    if (badge) badge.textContent = label.charAt(0).toUpperCase() || "R";
+    if (dockName) dockName.textContent = label.split(" ")[0];
+    if (popName) popName.textContent = active.name || "Ravichandra S R";
+    if (popEmail) popEmail.textContent = active.email || "Not signed in with Google";
+    if (box) {
+      box.innerHTML = "";
+      list.forEach(function(acc) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] " + (acc.email === active.email ? "bg-white/15 text-white" : "hover:bg-white/10 text-slate-300");
+        b.innerHTML = '<span class="truncate">' + (acc.name || acc.email) + '</span><span class="opacity-60 ml-2 truncate">' + acc.email + '</span>';
+        b.onclick = function() {
+          localStorage.setItem(ACTIVE_KEY, acc.email);
+          renderAccountDock();
+          kalaToggleAccountPop(false);
+        };
+        box.appendChild(b);
+      });
+    }
+  }
+
+  window.kalaToggleAccountPop = function(force) {
+    var pop = document.getElementById("kalaAccountPopover");
+    if (!pop) return;
+    var next = typeof force === "boolean" ? force : pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !next);
+    if (next) renderAccountDock();
+  };
+
+  window.kalaGoogleSignIn = function(forcePicker) {
+    var clientId = localStorage.getItem("kala_google_client_id") || (document.querySelector('meta[name="google-signin-client_id"]') && document.querySelector('meta[name="google-signin-client_id"]').content) || "";
+    if (window.google && window.google.accounts && window.google.accounts.oauth2 && clientId) {
+      var tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "openid email profile",
+        prompt: forcePicker ? "select_account" : "",
+        callback: function(resp) {
+          if (!resp || !resp.access_token) return;
+          fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+            headers: { Authorization: "Bearer " + resp.access_token }
+          }).then(function(r){ return r.json(); }).then(function(info){
+            if (!info || !info.email) return;
+            var list = loadAccounts().filter(function(a){ return a.email !== info.email; });
+            list.unshift({ name: info.name || info.email.split("@")[0], email: info.email });
+            saveAccounts(list);
+            localStorage.setItem(ACTIVE_KEY, info.email);
+            renderAccountDock();
+          }).catch(function(){});
+        }
+      });
+      tokenClient.requestAccessToken();
+      return;
+    }
+    var pop = document.getElementById("kalaAccountPopover");
+    if (pop) {
+      pop.classList.remove("hidden");
+      var existing = document.getElementById("kalaOauthSetupNotice");
+      if (!existing) {
+        var note = document.createElement("div");
+        note.id = "kalaOauthSetupNotice";
+        note.className = "rounded-xl bg-amber-500/10 border border-amber-400/30 p-2.5 text-[11px] text-amber-200 space-y-1.5";
+        note.innerHTML =
+          '<div class="font-medium">Google OAuth Client ID not configured</div>' +
+          '<div class="text-slate-300">Add your Web Client ID and Authorized JavaScript origin (<code>https://ravichandrasr091-ux.github.io</code>) in Settings to enable real Google account switching.</div>' +
+          '<a href="settings.html" class="inline-block px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white">Open Account Settings →</a>';
+        pop.prepend(note);
+      }
+    }
+  };
+
+  window.kalaSignOutAccount = function() {
+    localStorage.removeItem(ACTIVE_KEY);
+    renderAccountDock();
+  };
+
+  window.kalaOpenDrawer = function(label) {
+    var d = document.getElementById("artifactDrawer");
+    if (!d) return;
+    d.setAttribute("aria-hidden", "false");
+    d.classList.add("open");
+    var h = d.querySelector(".artifact-header");
+    if (h) h.textContent = "Kala - " + label;
+  };
+
+  if (document.readyState !== "loading") renderAccountDock();
+  else document.addEventListener("DOMContentLoaded", renderAccountDock);
+})();
+</script>
+<!-- KALA_DRAWER_HELPER_END -->
+  <script src="chat-menu.js" defer></script>
 </body>
 </html>
-
 
 
