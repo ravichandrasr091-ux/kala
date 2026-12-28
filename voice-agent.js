@@ -28,7 +28,7 @@
       cursor: pointer;
       display: inline-grid;
       place-items: center;
-      margin-left: 6px;
+      margin: 0 4px;
       padding: 0;
     }
     .kala-voice-fab:hover { background: rgba(255,255,255,0.16); color: #fff; }
@@ -322,10 +322,10 @@
   }
 
   function findActionContainer() {
-    const sendBtn = document.querySelector("#sendBtn, button[type='submit'], form button:last-of-type");
+    const sendBtn = document.querySelector("#sendBtn, button[type=""submit""], #composerBar button:last-child, form button:last-child");
     if (sendBtn && sendBtn.parentElement) return { parent: sendBtn.parentElement, before: sendBtn };
-    const composer = document.getElementById("composerBar");
-    if (composer) return { parent: composer, before: null };
+    const textarea = document.querySelector("#composerBar textarea, form textarea");
+    if (textarea && textarea.parentElement) return { parent: textarea.parentElement, before: null };
     return null;
   }
 
