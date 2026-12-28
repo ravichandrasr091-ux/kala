@@ -316,7 +316,7 @@
 
   <!-- Main -->
   <div id="appMain" class="flex-1 flex flex-col min-w-0">
-    <header id="mainHeader" class="relative h-14 px-5 flex items-center justify-between gap-3">
+    <header id="mainHeader" class="relative h-14 px-5 flex items-center justify-between gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
       <div class="flex items-center gap-2">
         <button id="openRailBtn" onclick="toggleRail()" aria-label="Open navigation menu" aria-controls="rail" aria-expanded="false" class="hidden text-slate-400 hover:text-white text-sm px-2 py-1 rounded-md hover:bg-white/5">☰</button>
       </div>
@@ -355,7 +355,7 @@
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></svg>
           </button>
           <textarea id="promptInput" rows="1" placeholder="Ask Kala anything" aria-label="Message Kala" class="flex-1 min-w-0 bg-transparent text-[15px] text-slate-100 placeholder-slate-500 resize-none focus:outline-none py-2 max-h-44"></textarea>
-          <button onclick="sendMessage()" aria-label="Send message" title="Send message" class="composer-send rounded-full bg-[#a8c7fa] text-[#131314] hover:bg-[#c4d9ff] flex items-center justify-center text-base font-semibold shrink-0">↑</button>
+          <button id="sendBtn" onclick="sendMessage()" aria-label="Send message" title="Send message" class="composer-send rounded-full bg-[#a8c7fa] text-[#131314] hover:bg-[#c4d9ff] flex items-center justify-center text-base font-semibold shrink-0">↑</button>
         </div>
       </div>
     </div>
@@ -370,8 +370,93 @@
     <iframe id="artifactFrame" class="artifact-frame" title="Sandboxed code artifact preview" sandbox="allow-scripts"></iframe>
   </aside>
 
+<!-- KALA_EXACT_PATCH_START -->
+<style>
+  #mainHeader button, #mainHeader a { white-space: nowrap; flex-shrink: 0; }
+  .kala-rail-extra { display:flex; flex-direction:column; gap:2px; padding:8px 10px; border-top:1px solid rgba(255,255,255,.08); margin-top:6px; }
+  .kala-rail-extra button { display:flex; align-items:center; justify-content:space-between; width:100%; padding:7px 10px; border-radius:8px; font-size:12px; color:#cbd5e1; background:transparent; border:0; cursor:pointer; }
+  .kala-rail-extra button:hover { background:rgba(255,255,255,.07); color:#fff; }
+  @media print { #rail, #mainHeader, #artifactDrawer, form { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }
+</style>
+<script>
+(function() {
+  var kalaAbort = null;
+  var origSendHtml = null;
+
+  function setStopUi(active) {
+    var btn = document.getElementById("sendBtn");
+    if (!btn) return;
+    if (active) {
+      if (!origSendHtml) origSendHtml = btn.innerHTML;
+      btn.dataset.stopping = "1";
+      btn.title = "Stop generating";
+      btn.setAttribute("aria-label", "Stop generating");
+      btn.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:currentColor;"></span>';
+    } else if (origSendHtml) {
+      btn.innerHTML = origSendHtml;
+      btn.title = "Send message";
+      btn.setAttribute("aria-label", "Send message");
+      delete btn.dataset.stopping;
+      origSendHtml = null;
+    }
+  }
+
+  window.kalaBeginRequest = function() {
+    if (kalaAbort) { try { kalaAbort.abort(); } catch (_) {} }
+    kalaAbort = new AbortController();
+    setStopUi(true);
+    return kalaAbort.signal;
+  };
+
+  window.kalaEndRequest = function() {
+    kalaAbort = null;
+    setStopUi(false);
+  };
+
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest("#sendBtn[data-stopping='1']");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (kalaAbort) { try { kalaAbort.abort(); } catch (_) {} }
+    window.kalaEndRequest();
+  }, true);
+
+  var rail = document.getElementById("rail");
+  if (rail && !document.getElementById("kalaRailExtra")) {
+    var box = document.createElement("div");
+    box.id = "kalaRailExtra";
+    box.className = "kala-rail-extra";
+    ["Library", "Images", "Scheduled", "Notebooks"].forEach(function(label) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.innerHTML = "<span>" + label + "</span><span style='opacity:.5'>↗</span>";
+      b.onclick = function() {
+        var drawer = document.getElementById("artifactDrawer");
+        if (drawer) {
+          drawer.setAttribute("aria-hidden", "false");
+          drawer.classList.add("open");
+          var title = drawer.querySelector(".artifact-header");
+          if (title) title.textContent = "Kala — " + label;
+        }
+      };
+      box.appendChild(b);
+    });
+    var pdfBtn = document.createElement("button");
+    pdfBtn.type = "button";
+    pdfBtn.innerHTML = "<span>Export PDF</span><span style='opacity:.5'>⎙</span>";
+    pdfBtn.onclick = function() { window.print(); };
+    box.appendChild(pdfBtn);
+
+    var quotaRow = rail.querySelector("#quotaText");
+    var footer = quotaRow ? quotaRow.closest("div.border-t, div[class*='border-t']") : null;
+    if (footer) footer.insertAdjacentElement("beforebegin", box);
+    else rail.appendChild(box);
+  }
+})();
+</script>
+<!-- KALA_EXACT_PATCH_END -->
 </body>
 </html>
-
 
 
