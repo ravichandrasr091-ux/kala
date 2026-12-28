@@ -110,6 +110,7 @@ jobs:
             npm install --no-audit --no-fund --legacy-peer-deps
           fi
           echo "=== PHASE 2: cap add android ==="
+          npm install --no-audit --no-fund --legacy-peer-deps @capacitor/app@^6.0.0
           npx cap add android
           echo "=== PHASE 3: cap sync android ==="
           npx cap sync android
