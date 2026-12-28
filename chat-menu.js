@@ -13,6 +13,7 @@
   style.id = "kala-chat-menu-style";
   style.textContent = `
     /* Compact Gemini-style sidebar */
+    #rail .kala-sync-hidden { display: none !important; }
     #rail {
       display: flex !important;
       flex-direction: column !important;
@@ -122,7 +123,8 @@
 
     /* Mobile comfort & clean drawer sizing */
     @media (max-width: 768px) {
-      #rail {
+      #rail .kala-sync-hidden { display: none !important; }
+    #rail {
         width: min(82vw, 300px) !important;
         max-width: 82vw !important;
       }
@@ -546,7 +548,18 @@
     if (e.key === "Escape") { closePopover(); closeModal(); }
   });
 
-  function init() {
+  function hideUnusedSyncRow() {
+      const rail = document.getElementById("rail");
+      if (!rail) return;
+      Array.from(rail.children).forEach((el) => {
+        const t = (el.textContent || "").trim();
+        if (t === "Sync" && el.querySelectorAll("button,a").length === 0) {
+          el.classList.add("kala-sync-hidden");
+        }
+      });
+    }
+    function init() {
+      hideUnusedSyncRow();
     moveNavAboveRecentOnce();
     decorateRows();
     const list = document.getElementById("historyList");
