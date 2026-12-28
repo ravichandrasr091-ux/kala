@@ -1535,6 +1535,110 @@ if (typeof _origOpenKalaSettings === "function") {
   window.addEventListener("DOMContentLoaded", updateTopSignOut);
 })();
 </script><!-- /kala-stop -->
+<script>
+(function() {
+  var STORE_KEY = "kala_threads_v1";
+  var ACTIVE_KEY = "kala_active_thread_v1";
+  var WORKER_URL = "https://kala-ai.ravichandrasr091.workers.dev";
+
+  function loadThreads() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+
+  function saveThreads(threads) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(threads.slice(0, 50))); } catch (e) {}
+  }
+
+  function scrapeCurrentMessages() {
+    var msgs = [];
+    var main = document.querySelector("main") || document.body;
+    var nodes = main.querySelectorAll("[data-role], .message, [class*='chat-msg'], [class*='bubble']");
+    if (nodes.length) {
+      nodes.forEach(function(n) {
+        var text = (n.innerText || "").trim();
+        if (!text || text === "Thinking...") return;
+        var role = (n.getAttribute("data-role") || (/user/i.test(n.className) ? "user" : "assistant"));
+        msgs.push({ role: role, content: text.slice(0, 4000) });
+      });
+    }
+    return msgs;
+  }
+
+  function syncActiveThread() {
+    var msgs = scrapeCurrentMessages();
+    if (!msgs.length) return;
+    var threads = loadThreads();
+    var activeId = localStorage.getItem(ACTIVE_KEY);
+    if (!activeId) {
+      activeId = "t_" + Date.now();
+      localStorage.setItem(ACTIVE_KEY, activeId);
+    }
+    var firstUser = msgs.find(function(m) { return m.role === "user"; });
+    var title = (firstUser ? firstUser.content : msgs[0].content).replace(/\s+/g, " ").slice(0, 42) || "Untitled chat";
+    var idx = threads.findIndex(function(t) { return t.id === activeId; });
+    var entry = { id: activeId, title: title, updatedAt: Date.now(), messages: msgs };
+    if (idx >= 0) threads[idx] = entry; else threads.unshift(entry);
+    saveThreads(threads);
+  }
+
+  window.kalaGetThreads = loadThreads;
+  window.kalaExportThreads = function() {
+    var blob = new Blob([JSON.stringify(loadThreads(), null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kala-chat-history.json";
+    a.click();
+  };
+
+  window.kalaSyncBackup = async function(idToken) {
+    if (!idToken) return false;
+    var payload = { updatedAt: Date.now(), threads: loadThreads() };
+    var res = await fetch(WORKER_URL + "/v1/backup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      body: JSON.stringify(payload)
+    });
+    return res.ok;
+  };
+
+  // Start a fresh thread ID whenever New chat is clicked
+  document.addEventListener("click", function(e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt === "new chat" || txt === "+") {
+      syncActiveThread();
+      localStorage.setItem(ACTIVE_KEY, "t_" + Date.now());
+      return;
+    }
+    var label = ((btn.getAttribute("aria-label") || "") + " " + (btn.title || "") + " " + txt).trim();
+    if (!/\b(clear|delete chat|delete history)\b/.test(label)) return;
+    if (btn.dataset.kalaConfirmed === "1") {
+      delete btn.dataset.kalaConfirmed;
+      var activeId = localStorage.getItem(ACTIVE_KEY);
+      saveThreads(loadThreads().filter(function(t) { return t.id !== activeId; }));
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    btn.dataset.kalaConfirmed = "1";
+    var orig = btn.textContent;
+    btn.textContent = "Confirm";
+    setTimeout(function() {
+      if (btn.dataset.kalaConfirmed === "1") {
+        delete btn.dataset.kalaConfirmed;
+        btn.textContent = orig;
+      }
+    }, 3500);
+  }, true);
+
+  setInterval(syncActiveThread, 3000);
+  window.addEventListener("beforeunload", syncActiveThread);
+})();
+</script><!-- /kala-history-guard -->
 </body>
 </html>
 
