@@ -398,3 +398,76 @@
     start();
   }
 })();
+;(function () {
+  function fixKalaSidebar() {
+    const sidebar = document.querySelector("aside, nav, [class*='sidebar'], [class*='rail']");
+    if (!sidebar) return;
+
+    // 1. Hide green dot + Sync row
+    sidebar.querySelectorAll("*").forEach((el) => {
+      if (el.children.length === 0) {
+        const t = (el.textContent || "").trim();
+        if (t === "Sync") {
+          const row = el.closest("div, li, section") || el;
+          row.style.display = "none";
+        }
+      }
+    });
+    sidebar.querySelectorAll("[class*='sync'], [class*='status-dot'], [class*='dot']").forEach((el) => {
+      if ((el.textContent || "").trim() === "" || /sync/i.test(el.className || "")) {
+        el.style.display = "none";
+      }
+    });
+
+    // 2. Remove trapped inner scrollbar on chat list
+    const listWrap = sidebar.querySelector("#historyList")?.parentElement || sidebar.querySelector("[class*='history']");
+    if (listWrap) {
+      listWrap.style.maxHeight = "none";
+      listWrap.style.overflowY = "visible";
+    }
+
+    // 3. Move Library / Images / Scheduled / Notebooks above Pinned/Recent if displaced
+    const navLabels = ["Library", "Images", "Scheduled", "Notebooks"];
+    const navEls = [];
+    navLabels.forEach((label) => {
+      const match = Array.from(sidebar.querySelectorAll("a, button, div, li")).find(
+        (el) => el.children.length <= 2 && (el.textContent || "").trim().startsWith(label)
+      );
+      if (match && !navEls.includes(match)) navEls.push(match);
+    });
+
+    const pinnedHeading = Array.from(sidebar.querySelectorAll("*")).find(
+      (el) => el.children.length === 0 && (el.textContent || "").trim() === "Pinned"
+    );
+    const recentHeading = Array.from(sidebar.querySelectorAll("*")).find(
+      (el) => el.children.length === 0 && (el.textContent || "").trim() === "Recent"
+    );
+
+    if (navEls.length && pinnedHeading?.parentElement) {
+      const anchor = pinnedHeading.closest("div, section") || pinnedHeading;
+      const navBox = document.createElement("div");
+      navBox.id = "kalaRestoredNav";
+      navBox.style.cssText = "display:flex;flex-direction:column;gap:2px;margin:8px 0 12px;";
+      navEls.forEach((el) => navBox.appendChild(el));
+      if (!sidebar.querySelector("#kalaRestoredNav")) {
+        anchor.parentElement.insertBefore(navBox, anchor);
+      }
+    }
+
+    // 4. Ensure Pinned sits above Recent
+    if (pinnedHeading && recentHeading) {
+      const pSec = pinnedHeading.closest("section, div[class*='group'], div") || pinnedHeading;
+      const rSec = recentHeading.closest("section, div[class*='group'], div") || recentHeading;
+      if (pSec.parentElement && pSec.parentElement === rSec.parentElement) {
+        if (rSec.compareDocumentPosition(pSec) & Node.DOCUMENT_POSITION_FOLLOWING) {
+          pSec.parentElement.insertBefore(pSec, rSec);
+        }
+      }
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fixKalaSidebar);
+  else fixKalaSidebar();
+  setTimeout(fixKalaSidebar, 400);
+  setTimeout(fixKalaSidebar, 1500);
+})();
