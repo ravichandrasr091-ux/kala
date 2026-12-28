@@ -421,3 +421,15 @@
   }
   window.addEventListener("kala-capacitor-plugins-ready", attachAppUrlListener);
 })();
+
+window.kalaOpenExternalAuthUrl = function (url) {
+  var cap = window.Capacitor;
+  var browser = cap && cap.Plugins && cap.Plugins.Browser;
+  if (browser && typeof browser.open === "function") {
+    return browser.open({ url: url }).catch(function () {
+      window.open(url, "_blank", "noopener,noreferrer");
+    });
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+  return Promise.resolve();
+};
