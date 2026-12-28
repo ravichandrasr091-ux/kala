@@ -337,12 +337,27 @@
         <button type="button" onclick="kalaOpenDrawer('Scheduled')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Scheduled</span><span class="opacity-50">&#8599;</span></button>
         <button type="button" onclick="kalaOpenDrawer('Notebooks')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Notebooks</span><span class="opacity-50">&#8599;</span></button>
       </div>
-      <div class="px-3 py-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[12px]">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-6 h-6 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-[11px] font-semibold shrink-0">R</span>
-          <span class="truncate text-slate-200">Ravichandra</span>
+      <div class="relative px-3 py-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[12px]">
+        <div id="kalaAccountPopover" class="hidden absolute left-3 right-3 bottom-14 z-50 rounded-2xl bg-[#16181d] border border-white/15 p-3 shadow-2xl text-slate-200 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div id="kalaActiveName" class="font-semibold text-[13px] truncate">Ravichandra S R</div>
+              <div id="kalaActiveEmail" class="text-[11px] text-slate-400 truncate">Not signed in with Google</div>
+            </div>
+            <button type="button" onclick="kalaToggleAccountPop(false)" class="text-slate-400 hover:text-white px-1.5">✕</button>
+          </div>
+          <div id="kalaAccountList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+          <div class="pt-1 border-t border-white/10 flex flex-col gap-1.5">
+            <button type="button" onclick="kalaGoogleSignIn(false)" class="w-full py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-left text-[12px]">Sign in with Google</button>
+            <button type="button" onclick="kalaGoogleSignIn(true)" class="w-full py-1.5 px-2.5 rounded-lg border border-white/15 hover:bg-white/10 text-left text-[12px]">+ Add another Google account</button>
+            <button type="button" onclick="kalaSignOutAccount()" class="w-full py-1.5 px-2.5 rounded-lg text-rose-300 hover:bg-rose-500/10 text-left text-[12px]">Sign out</button>
+          </div>
         </div>
-        <button type="button" onclick="window.print()" class="px-2 py-1 rounded-md border border-white/15 text-[11px] text-slate-200 hover:bg-white/10 shrink-0">PDF</button>
+        <button type="button" onclick="kalaToggleAccountPop()" class="flex items-center gap-2 min-w-0 flex-1 text-left rounded-lg px-1.5 py-1 hover:bg-white/10">
+          <span id="kalaAvatarBadge" class="w-6 h-6 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-[11px] font-semibold shrink-0">R</span>
+          <span id="kalaDockName" class="truncate text-slate-200">Ravichandra</span>
+        </button>
+        <a href="settings.html" title="Open Kala Settings" aria-label="Open Kala Settings" class="w-8 h-8 rounded-lg border border-white/15 flex items-center justify-center text-slate-200 hover:bg-white/10 shrink-0">⚙</a>
       </div>
 <!-- KALA_RAIL_V2_END -->
   </aside>
@@ -1655,16 +1670,110 @@ if (typeof _origOpenKalaSettings === "function") {
 })();
 </script><!-- /kala-history-guard -->
 <!-- KALA_DRAWER_HELPER_START -->
-<style>@media print { #rail, #mainHeader, #artifactDrawer, form { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }</style>
+<style>@media print { #rail, #mainHeader, #artifactDrawer, #kalaAccountPopover, form { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }</style>
 <script>
-window.kalaOpenDrawer = function(label) {
-  var d = document.getElementById("artifactDrawer");
-  if (!d) return;
-  d.setAttribute("aria-hidden", "false");
-  d.classList.add("open");
-  var h = d.querySelector(".artifact-header");
-  if (h) h.textContent = "Kala - " + label;
-};
+(function() {
+  var ACCT_KEY = "kala_accounts_v1";
+  var ACTIVE_KEY = "kala_active_account_v1";
+
+  function loadAccounts() {
+    try { return JSON.parse(localStorage.getItem(ACCT_KEY) || "[]"); } catch(_) { return []; }
+  }
+  function saveAccounts(list) {
+    try { localStorage.setItem(ACCT_KEY, JSON.stringify(list.slice(0, 10))); } catch(_) {}
+  }
+
+  function renderAccountDock() {
+    var list = loadAccounts();
+    var activeEmail = localStorage.getItem(ACTIVE_KEY) || "";
+    var active = list.find(function(a){ return a.email === activeEmail; }) || list[0] || { name: "Ravichandra S R", email: "" };
+    var badge = document.getElementById("kalaAvatarBadge");
+    var dockName = document.getElementById("kalaDockName");
+    var popName = document.getElementById("kalaActiveName");
+    var popEmail = document.getElementById("kalaActiveEmail");
+    var box = document.getElementById("kalaAccountList");
+    var label = (active.name || active.email || "Ravichandra").trim();
+    if (badge) badge.textContent = label.charAt(0).toUpperCase() || "R";
+    if (dockName) dockName.textContent = label.split(" ")[0];
+    if (popName) popName.textContent = active.name || "Ravichandra S R";
+    if (popEmail) popEmail.textContent = active.email || "Not signed in with Google";
+    if (box) {
+      box.innerHTML = "";
+      list.forEach(function(acc) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] " + (acc.email === active.email ? "bg-white/15 text-white" : "hover:bg-white/10 text-slate-300");
+        b.innerHTML = '<span class="truncate">' + (acc.name || acc.email) + '</span><span class="opacity-60 ml-2 truncate">' + acc.email + '</span>';
+        b.onclick = function() {
+          localStorage.setItem(ACTIVE_KEY, acc.email);
+          renderAccountDock();
+          kalaToggleAccountPop(false);
+        };
+        box.appendChild(b);
+      });
+    }
+  }
+
+  window.kalaToggleAccountPop = function(force) {
+    var pop = document.getElementById("kalaAccountPopover");
+    if (!pop) return;
+    var next = typeof force === "boolean" ? force : pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !next);
+    if (next) renderAccountDock();
+  };
+
+  window.kalaGoogleSignIn = function(forcePicker) {
+    var clientId = localStorage.getItem("kala_google_client_id") || (document.querySelector('meta[name="google-signin-client_id"]') && document.querySelector('meta[name="google-signin-client_id"]').content) || "";
+    if (window.google && window.google.accounts && window.google.accounts.oauth2 && clientId) {
+      var tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "openid email profile",
+        prompt: forcePicker ? "select_account" : "",
+        callback: function(resp) {
+          if (!resp || !resp.access_token) return;
+          fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+            headers: { Authorization: "Bearer " + resp.access_token }
+          }).then(function(r){ return r.json(); }).then(function(info){
+            if (!info || !info.email) return;
+            var list = loadAccounts().filter(function(a){ return a.email !== info.email; });
+            list.unshift({ name: info.name || info.email.split("@")[0], email: info.email });
+            saveAccounts(list);
+            localStorage.setItem(ACTIVE_KEY, info.email);
+            renderAccountDock();
+          }).catch(function(){});
+        }
+      });
+      tokenClient.requestAccessToken();
+      return;
+    }
+    var email = prompt(forcePicker ? "Enter another Google account email to add:" : "Enter your Google account email:");
+    if (!email) return;
+    email = email.trim();
+    var name = email.split("@")[0];
+    var list = loadAccounts().filter(function(a){ return a.email !== email; });
+    list.unshift({ name: name, email: email });
+    saveAccounts(list);
+    localStorage.setItem(ACTIVE_KEY, email);
+    renderAccountDock();
+  };
+
+  window.kalaSignOutAccount = function() {
+    localStorage.removeItem(ACTIVE_KEY);
+    renderAccountDock();
+  };
+
+  window.kalaOpenDrawer = function(label) {
+    var d = document.getElementById("artifactDrawer");
+    if (!d) return;
+    d.setAttribute("aria-hidden", "false");
+    d.classList.add("open");
+    var h = d.querySelector(".artifact-header");
+    if (h) h.textContent = "Kala - " + label;
+  };
+
+  if (document.readyState !== "loading") renderAccountDock();
+  else document.addEventListener("DOMContentLoaded", renderAccountDock);
+})();
 </script>
 <!-- KALA_DRAWER_HELPER_END -->
 </body>

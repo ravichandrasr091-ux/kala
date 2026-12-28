@@ -4,83 +4,131 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Kala Settings</title>
-  <link rel="stylesheet" href="kala-shell.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-  <div class="kala-page">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-      <div>
-        <h1 style="margin:0;font-size:24px;">Kala Settings</h1>
-        <div style="font-size:13px;opacity:.7;">Usage limits, personal intelligence, theme, tasks, and backups</div>
+<body class="bg-[#0b0d10] text-slate-100 min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6">
+    <aside class="bg-[#12151b] border border-white/10 rounded-2xl p-3 h-fit space-y-1">
+      <div class="px-3 py-2 text-xs uppercase tracking-wider text-slate-400">Kala Settings</div>
+      <button data-tab="account" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm bg-white/10">Account & Google</button>
+      <button data-tab="usage" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Usage limits</button>
+      <button data-tab="personal" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Personal intelligence</button>
+      <button data-tab="routing" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Routing & Media</button>
+      <button data-tab="tasks" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Task settings</button>
+      <button data-tab="data" class="tab-btn w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-white/10">Data & PDF Export</button>
+      <div class="pt-2 mt-2 border-t border-white/10">
+        <a href="index.html" class="block px-3 py-2 rounded-xl text-sm text-sky-300 hover:bg-white/10">← Back to Chat</a>
       </div>
-      <a class="kala-btn" href="index.html" style="text-decoration:none;">← Back to Kala</a>
-    </div>
+    </aside>
 
-    <div class="kala-grid" id="usage">
-      <div class="kala-card">
-        <strong>Daily Usage Quota</strong>
-        <div style="font-size:12px;opacity:.75;margin-top:4px;">Client-tracked requests + provider fallback status</div>
-        <div class="kala-bar"><i id="kalaQuotaBar" style="width:8%;"></i></div>
-        <div id="kalaQuotaText" style="font-size:12px;margin-top:8px;">Loading...</div>
-      </div>
-      <div class="kala-card">
-        <strong>Theme</strong>
-        <div style="margin-top:10px;display:flex;gap:8px;">
-          <button class="kala-btn" onclick="kalaSetTheme('system');location.reload()">System</button>
-          <button class="kala-btn" onclick="kalaSetTheme('light');location.reload()">Light</button>
-          <button class="kala-btn" onclick="kalaSetTheme('dark');location.reload()">Dark</button>
+    <main class="bg-[#12151b] border border-white/10 rounded-2xl p-6 space-y-6">
+      <div class="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
+        <div>
+          <h1 id="pageTitle" class="text-xl font-semibold">Account & Google</h1>
+          <p class="text-xs text-slate-400">Changes save locally and sync with your Kala workspace.</p>
         </div>
+        <button id="saveAllBtn" class="px-4 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-sm hover:bg-sky-300">Save settings</button>
       </div>
-    </div>
 
-    <div class="kala-grid" id="personal">
-      <div class="kala-card" style="grid-column:1/-1;">
-        <strong>Personal Intelligence & Custom Instructions</strong>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;">
-          <input type="checkbox" id="memToggle" checked /> Enable local chat memory & thread snapshots
-        </label>
-        <textarea id="customInstr" class="kala-textarea" rows="4" style="margin-top:10px;" placeholder="How should Kala respond to you?"></textarea>
-        <div style="margin-top:10px;display:flex;gap:8px;">
-          <button class="kala-btn primary" id="savePersonalBtn">Save preferences</button>
-        </div>
-      </div>
-    </div>
+      <section data-panel="account" class="space-y-4">
+        <label class="block text-sm">Google OAuth Client ID (for real account picker)</label>
+        <input id="googleClientId" class="w-full rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-sm" placeholder="xxxx.apps.googleusercontent.com" />
+        <label class="block text-sm">Display Name</label>
+        <input id="displayName" class="w-full rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-sm" value="Ravichandra S R" />
+        <label class="block text-sm">Theme</label>
+        <select id="themePref" class="rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-sm">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+          <option value="system">System</option>
+        </select>
+      </section>
 
-    <div class="kala-grid" id="tasks">
-      <div class="kala-card">
-        <strong>Task Settings</strong>
-        <p style="font-size:12px;opacity:.75;">Configure default research depth and export behavior.</p>
-        <button class="kala-btn" onclick="window.print()">Export current view to PDF</button>
-      </div>
-      <div class="kala-card">
-        <strong>Data & Backup</strong>
-        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="kala-btn" id="exportJsonBtn">Export JSON</button>
-          <button class="kala-btn" id="clearLocalBtn">Clear local threads</button>
+      <section data-panel="usage" class="hidden space-y-3">
+        <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10">
+          <div class="text-sm font-medium">Daily Quota & Backend</div>
+          <div id="quotaSummary" class="text-xs text-slate-400 mt-1">Checking local state...</div>
         </div>
-      </div>
-    </div>
+      </section>
+
+      <section data-panel="personal" class="hidden space-y-4">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="memoryEnabled" checked /> Enable persistent chat memory</label>
+        <label class="block text-sm">Custom instructions</label>
+        <textarea id="customInstructions" rows="5" class="w-full rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-sm" placeholder="How should Kala respond?"></textarea>
+      </section>
+
+      <section data-panel="routing" class="hidden space-y-3">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="autoResearch" checked /> Auto-route research prompts</label>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="readAloudAuto" /> Auto-enable read aloud controls</label>
+      </section>
+
+      <section data-panel="tasks" class="hidden space-y-3">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="taskModeEnabled" /> Enable task mode & scheduled digests</label>
+      </section>
+
+      <section data-panel="data" class="hidden space-y-3">
+        <div class="flex flex-wrap gap-3">
+          <button type="button" id="exportJsonBtn" class="px-4 py-2 rounded-xl border border-white/15 text-sm hover:bg-white/10">Export chats (JSON)</button>
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl border border-white/15 text-sm hover:bg-white/10">Convert page to PDF</button>
+          <button type="button" id="wipeBtn" class="px-4 py-2 rounded-xl border border-rose-500/40 text-rose-300 text-sm hover:bg-rose-500/10">Delete local threads</button>
+        </div>
+      </section>
+    </main>
   </div>
-  <script src="kala-shell.js"></script>
   <script>
     (function() {
+      var KEY = "kala_settings_v1";
+      var cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(_) {}
+      document.getElementById("googleClientId").value = localStorage.getItem("kala_google_client_id") || cfg.googleClientId || "";
+      document.getElementById("displayName").value = cfg.displayName || "Ravichandra S R";
+      document.getElementById("themePref").value = cfg.theme || "dark";
+      document.getElementById("memoryEnabled").checked = cfg.memoryEnabled !== false;
+      document.getElementById("customInstructions").value = cfg.customInstructions || "";
+      document.getElementById("autoResearch").checked = cfg.autoResearch !== false;
+      document.getElementById("readAloudAuto").checked = !!cfg.readAloudAuto;
+      document.getElementById("taskModeEnabled").checked = !!cfg.taskModeEnabled;
+
       var threads = [];
       try { threads = JSON.parse(localStorage.getItem("kala_threads_v1") || "[]"); } catch(_) {}
-      var used = Math.min(1000, threads.length * 8);
-      document.getElementById("kalaQuotaBar").style.width = (used / 10) + "%";
-      document.getElementById("kalaQuotaText").textContent = used + " / 1000 local session units";
-      document.getElementById("customInstr").value = localStorage.getItem("kala_custom_instr_v1") || "";
-      document.getElementById("savePersonalBtn").onclick = function() {
-        localStorage.setItem("kala_custom_instr_v1", document.getElementById("customInstr").value);
-        localStorage.setItem("kala_mem_v1", document.getElementById("memToggle").checked ? "1" : "0");
-        alert("Saved.");
+      document.getElementById("quotaSummary").textContent = "Stored local threads: " + threads.length + " • Worker: https://kala-ai.ravichandrasr091.workers.dev";
+
+      document.querySelectorAll(".tab-btn").forEach(function(btn) {
+        btn.onclick = function() {
+          var tab = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach(function(b){ b.classList.remove("bg-white/10"); });
+          btn.classList.add("bg-white/10");
+          document.getElementById("pageTitle").textContent = btn.textContent.trim();
+          document.querySelectorAll("[data-panel]").forEach(function(p){ p.classList.toggle("hidden", p.dataset.panel !== tab); });
+        };
+      });
+
+      document.getElementById("saveAllBtn").onclick = function() {
+        var gid = document.getElementById("googleClientId").value.trim();
+        if (gid) localStorage.setItem("kala_google_client_id", gid);
+        var next = {
+          googleClientId: gid,
+          displayName: document.getElementById("displayName").value.trim() || "Ravichandra S R",
+          theme: document.getElementById("themePref").value,
+          memoryEnabled: document.getElementById("memoryEnabled").checked,
+          customInstructions: document.getElementById("customInstructions").value,
+          autoResearch: document.getElementById("autoResearch").checked,
+          readAloudAuto: document.getElementById("readAloudAuto").checked,
+          taskModeEnabled: document.getElementById("taskModeEnabled").checked
+        };
+        localStorage.setItem(KEY, JSON.stringify(next));
+        alert("Settings saved.");
       };
+
       document.getElementById("exportJsonBtn").onclick = function() {
-        var b = new Blob([JSON.stringify(threads, null, 2)], { type:"application/json" });
-        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "kala-backup.json"; a.click();
+        var blob = new Blob([JSON.stringify(threads, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "kala-threads.json";
+        a.click();
       };
-      document.getElementById("clearLocalBtn").onclick = function() {
-        if (!confirm("Delete all local Kala chat threads?")) return;
+
+      document.getElementById("wipeBtn").onclick = function() {
+        if (!confirm("Delete all local threads?")) return;
         localStorage.removeItem("kala_threads_v1");
         location.reload();
       };
