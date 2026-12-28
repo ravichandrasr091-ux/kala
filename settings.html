@@ -80,19 +80,74 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div class="text-sm font-medium">Secret API Keys</div>
-              <div class="text-xs text-slate-400">Generate keys for external apps. Keys created here are stored in your browser until you sync them to Worker KV.</div>
+              <div class="text-xs text-slate-400">Name your key and set an expiration date. Secret keys are only shown once when created.</div>
             </div>
-            <button type="button" id="genApiKeyBtn" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300">+ Generate secret key</button>
+            <button type="button" id="openCreateKeyModalBtn" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300">+ Create new secret key</button>
           </div>
-          <div id="apiKeyList" class="space-y-2"></div>
+          <div id="apiKeyTableWrap" class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-white/10 text-slate-400">
+                  <th class="py-2 pr-3 font-medium">Name</th>
+                  <th class="py-2 pr-3 font-medium">Key</th>
+                  <th class="py-2 pr-3 font-medium">Created</th>
+                  <th class="py-2 pr-3 font-medium">Expires</th>
+                  <th class="py-2 text-right font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody id="apiKeyList"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-2">
           <div class="text-sm font-medium">Quickstart (cURL)</div>
-          <pre id="kalaCurlSnippet" class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://kala-ai.ravichandrasr091.workers.dev/v1/chat/completions \
+          <pre class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://kala-ai.ravichandrasr091.workers.dev/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_KALA_SECRET_KEY" \
   -d '{"model":"kala:latest","messages":[{"role":"user","content":"Hello Kala"}]}'</pre>
+        </div>
+
+        <!-- Create Key Modal -->
+        <div id="createKeyModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div class="w-full max-w-md rounded-2xl bg-[#12151b] border border-white/15 p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-semibold">Create new secret key</h2>
+              <button type="button" id="closeCreateKeyModalBtn" class="text-slate-400 hover:text-white px-2">✕</button>
+            </div>
+            <div id="createKeyStepForm" class="space-y-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Key name</label>
+                <input id="newKeyName" type="text" placeholder="e.g. mobile-app, n8n-bot, website" class="w-full rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-sm text-slate-100" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Expiration</label>
+                <select id="newKeyExpiry" class="w-full rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-sm text-slate-100">
+                  <option value="7">7 days</option>
+                  <option value="30" selected>30 days</option>
+                  <option value="90">90 days</option>
+                  <option value="365">1 year</option>
+                  <option value="0">Never expire</option>
+                </select>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancelCreateKeyBtn" class="px-3.5 py-2 rounded-xl border border-white/15 text-xs hover:bg-white/10">Cancel</button>
+                <button type="button" id="confirmCreateKeyBtn" class="px-4 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300">Create key</button>
+              </div>
+            </div>
+            <div id="createKeyStepDone" class="hidden space-y-3">
+              <div class="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 text-xs text-amber-200">
+                Save this secret key somewhere safe. For security, you won't be able to view it again after closing this window.
+              </div>
+              <div class="flex gap-2">
+                <input id="createdKeyOnce" readonly class="flex-1 rounded-xl bg-[#0b0d10] border border-white/15 px-3 py-2 text-xs font-mono text-slate-100" />
+                <button type="button" id="copyCreatedKeyBtn" class="px-3 py-2 rounded-xl bg-sky-400 text-slate-950 font-semibold text-xs hover:bg-sky-300">Copy</button>
+              </div>
+              <div class="flex justify-end pt-1">
+                <button type="button" id="doneCreateKeyBtn" class="px-4 py-2 rounded-xl border border-white/15 text-xs hover:bg-white/10">Done</button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -166,71 +221,114 @@
     })();
   </script>
 <script>
-    (function() {
-      var KEY_STORE = "kala_api_keys_v1";
-      function loadKeys() {
-        try { return JSON.parse(localStorage.getItem(KEY_STORE) || "[]"); } catch(_) { return []; }
-      }
-      function saveKeys(list) {
-        localStorage.setItem(KEY_STORE, JSON.stringify(list));
-      }
-      function maskKey(k) {
-        return k.slice(0, 11) + "..." + k.slice(-4);
-      }
-      function makeKey() {
-        var bytes = new Uint8Array(24);
-        crypto.getRandomValues(bytes);
-        var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        var out = "kala_sk_";
-        for (var i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
-        return out;
-      }
-      function renderKeys() {
-        var box = document.getElementById("apiKeyList");
-        if (!box) return;
-        var list = loadKeys();
-        if (!list.length) {
-          box.innerHTML = '<div class="text-xs text-slate-500 py-2">No secret keys yet. Click <strong>+ Generate secret key</strong> to create one.</div>';
-          return;
-        }
-        box.innerHTML = list.map(function(item, idx) {
-          var shown = item.reveal ? item.key : maskKey(item.key);
-          return '<div class="flex items-center justify-between gap-2 flex-wrap rounded-xl bg-[#12151b] border border-white/10 px-3 py-2 text-xs">' +
-            '<div class="min-w-0">' +
-              '<div class="font-medium text-slate-200">' + item.name + ' <span class="text-slate-500 font-normal">&bull; ' + item.created + '</span></div>' +
-              '<div class="font-mono text-slate-400 break-all">' + shown + '</div>' +
-            '</div>' +
-            '<div class="flex gap-1.5 shrink-0">' +
-              '<button type="button" data-act="toggle" data-i="' + idx + '" class="px-2.5 py-1 rounded-lg border border-white/15 hover:bg-white/10">' + (item.reveal ? 'Hide' : 'Show') + '</button>' +
-              '<button type="button" data-act="copy" data-i="' + idx + '" class="px-2.5 py-1 rounded-lg border border-white/15 hover:bg-white/10">Copy</button>' +
-              '<button type="button" data-act="revoke" data-i="' + idx + '" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10">Revoke</button>' +
-            '</div>' +
-          '</div>';
-        }).join("");
-        box.querySelectorAll("button[data-act]").forEach(function(btn) {
-          btn.onclick = function() {
-            var i = Number(btn.dataset.i);
-            var act = btn.dataset.act;
-            var cur = loadKeys();
-            if (!cur[i]) return;
-            if (act === "toggle") { cur[i].reveal = !cur[i].reveal; saveKeys(cur); renderKeys(); }
-            if (act === "copy") { navigator.clipboard.writeText(cur[i].key); btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy"; }, 1200); }
-            if (act === "revoke") { cur.splice(i, 1); saveKeys(cur); renderKeys(); }
-          };
-        });
-      }
-      var genBtn = document.getElementById("genApiKeyBtn");
-      if (genBtn) {
-        genBtn.onclick = function() {
-          var list = loadKeys();
-          var name = "Key " + (list.length + 1);
-          list.unshift({ name: name, key: makeKey(), created: new Date().toLocaleDateString(), reveal: true });
-          saveKeys(list);
-          renderKeys();
-        };
-      }
-      renderKeys();
-    })();
+(function() {
+  var KEY_STORE = "kala_api_keys_v2";
+  function loadKeys() {
+    try { return JSON.parse(localStorage.getItem(KEY_STORE) || "[]"); } catch(_) { return []; }
+  }
+  function saveKeys(list) {
+    localStorage.setItem(KEY_STORE, JSON.stringify(list));
+  }
+  function makeKey() {
+    var bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    var out = "kala_sk_";
+    for (var i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
+    return out;
+  }
+  function formatDate(ts) {
+    if (!ts) return "Never";
+    return new Date(ts).toLocaleDateString();
+  }
+  function renderKeys() {
+    var body = document.getElementById("apiKeyList");
+    if (!body) return;
+    var list = loadKeys();
+    var now = Date.now();
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="5" class="py-4 text-slate-500">No secret keys yet. Click <strong>+ Create new secret key</strong> to get started.</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function(item, idx) {
+      var expired = item.expiresAt && item.expiresAt < now;
+      var expText = item.expiresAt ? (expired ? '<span class="text-rose-400">Expired</span>' : formatDate(item.expiresAt)) : "Never";
+      return '<tr class="border-b border-white/5">' +
+        '<td class="py-2.5 pr-3 text-slate-200 font-medium">' + item.name + '</td>' +
+        '<td class="py-2.5 pr-3 font-mono text-slate-400">' + item.prefix + '</td>' +
+        '<td class="py-2.5 pr-3 text-slate-400">' + formatDate(item.createdAt) + '</td>' +
+        '<td class="py-2.5 pr-3 text-slate-400">' + expText + '</td>' +
+        '<td class="py-2.5 text-right"><button type="button" data-revoke="' + idx + '" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10">Revoke</button></td>' +
+      '</tr>';
+    }).join("");
+    body.querySelectorAll("button[data-revoke]").forEach(function(btn) {
+      btn.onclick = function() {
+        var i = Number(btn.dataset.revoke);
+        var cur = loadKeys();
+        cur.splice(i, 1);
+        saveKeys(cur);
+        renderKeys();
+      };
+    });
+  }
+
+  var modal = document.getElementById("createKeyModal");
+  var stepForm = document.getElementById("createKeyStepForm");
+  var stepDone = document.getElementById("createKeyStepDone");
+  var nameInput = document.getElementById("newKeyName");
+  var expSelect = document.getElementById("newKeyExpiry");
+  var createdInput = document.getElementById("createdKeyOnce");
+
+  function openModal() {
+    nameInput.value = "";
+    expSelect.value = "30";
+    stepForm.classList.remove("hidden");
+    stepDone.classList.add("hidden");
+    modal.classList.remove("hidden");
+    nameInput.focus();
+  }
+  function closeModal() {
+    createdInput.value = "";
+    modal.classList.add("hidden");
+    renderKeys();
+  }
+
+  var openBtn = document.getElementById("openCreateKeyModalBtn");
+  if (openBtn) openBtn.onclick = openModal;
+  ["closeCreateKeyModalBtn", "cancelCreateKeyBtn", "doneCreateKeyBtn"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.onclick = closeModal;
+  });
+
+  var confirmBtn = document.getElementById("confirmCreateKeyBtn");
+  if (confirmBtn) {
+    confirmBtn.onclick = function() {
+      var name = (nameInput.value || "").trim() || ("Key " + (loadKeys().length + 1));
+      var days = Number(expSelect.value || "0");
+      var raw = makeKey();
+      var prefix = raw.slice(0, 11) + "..." + raw.slice(-4);
+      var now = Date.now();
+      var expiresAt = days > 0 ? now + days * 86400000 : 0;
+      var list = loadKeys();
+      list.unshift({ name: name, prefix: prefix, createdAt: now, expiresAt: expiresAt });
+      saveKeys(list);
+      createdInput.value = raw;
+      stepForm.classList.add("hidden");
+      stepDone.classList.remove("hidden");
+    };
+  }
+
+  var copyBtn = document.getElementById("copyCreatedKeyBtn");
+  if (copyBtn) {
+    copyBtn.onclick = function() {
+      navigator.clipboard.writeText(createdInput.value);
+      copyBtn.textContent = "Copied";
+      setTimeout(function() { copyBtn.textContent = "Copy"; }, 1200);
+    };
+  }
+
+  renderKeys();
+})();
 </script>
 </body>
 </html>
