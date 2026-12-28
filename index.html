@@ -1014,6 +1014,32 @@
     addCodeActions();
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
+  window.__kala = {
+    selectChat: function(id) {
+      if (!id || !state || !Array.isArray(state.chats)) return;
+      if (state.chats.some(function(c) { return c.id === id; })) {
+        state.activeId = id;
+        if (typeof closeRail === "function") closeRail();
+        render();
+      }
+    },
+    renameChat: function(id, title) {
+      if (!id || !title || !state || !Array.isArray(state.chats)) return;
+      var hit = state.chats.find(function(c) { return c.id === id; });
+      if (hit) { hit.title = title; render(); }
+    },
+    deleteChat: function(id) {
+      if (!id) return;
+      if (typeof deleteChat === "function") {
+        deleteChat(id, new Event("click"));
+      } else if (state && Array.isArray(state.chats)) {
+        state.chats = state.chats.filter(function(c) { return c.id !== id; });
+        if (state.activeId === id) state.activeId = (state.chats[0] && state.chats[0].id) || null;
+        render();
+      }
+    },
+    rerender: function() { render(); }
+  };
 
   promptInput.addEventListener("input", () => { promptInput.style.height = "auto"; promptInput.style.height = Math.min(promptInput.scrollHeight, 176) + "px"; });
   promptInput.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });

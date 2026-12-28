@@ -4,7 +4,6 @@
   let popover = null;
   let openForId = null;
   let activeModal = null;
-  let isEnhancing = false;
 
   const oldStyle = document.getElementById("kala-chat-menu-style");
   if (oldStyle) oldStyle.remove();
@@ -12,13 +11,11 @@
   const style = document.createElement("style");
   style.id = "kala-chat-menu-style";
   style.textContent = `
-    #historyList { display: block !important; visibility: visible !important; opacity: 1 !important; min-height: 48px; }
-    #historyList .kala-chat-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    #historyList .kala-inline-del { display: none !important; }
     #historyList .kala-chat-row.is-unread .kala-chat-title::before {
       content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
       background: #60a5fa; margin-right: 6px; vertical-align: middle;
     }
-    #historyList .kala-inline-del { display: none !important; }
     .kala-chat-menu-btn {
       flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px; border: 0;
       background: transparent; color: #9ca3af; cursor: pointer; display: grid; place-items: center;
@@ -40,7 +37,6 @@
     .kala-chat-popover button:hover { background: rgba(255,255,255,0.09); }
     .kala-chat-popover button svg { width: 16px; height: 16px; flex: 0 0 16px; opacity: 0.9; }
     .kala-chat-popover button.danger { color: #f87171; }
-    .kala-section-label { font-size: 11px; color: #9ca3af; padding: 8px 10px 4px; letter-spacing: 0.02em; font-weight: 500; }
     .kala-toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100001;
       background: #1f242d; color: #f3f4f6; border: 1px solid rgba(255,255,255,0.16);
@@ -160,116 +156,43 @@
     activeModal = backdrop;
   }
 
-  // Handle ⋮ clicks on pointerdown + click capture so nothing swallows or closes it first
-  function handleMenuTrigger(e) {
-    const menuBtn = e.target.closest && e.target.closest(".kala-chat-menu-btn");
-    if (!menuBtn) {
-      if (popover && !popover.contains(e.target)) closePopover();
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    const row = menuBtn.closest(".kala-chat-row");
-    if (!row) return;
-    const chatId = row.dataset.chatId;
-    if (popover && openForId === chatId) {
-      closePopover();
-      return;
-    }
-    const titleSpan = row.querySelector(".kala-chat-title") || row.querySelector("span.truncate") || row.querySelector("span");
-    const inlineDel = Array.from(row.querySelectorAll("button")).find((b) => !b.classList.contains("kala-chat-menu-btn"));
-    openPopover(menuBtn, row, chatId, titleSpan, inlineDel);
-  }
-
-  document.addEventListener("pointerdown", (e) => {
-    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) {
-      e.stopPropagation();
-    }
-  }, true);
-  document.addEventListener("click", handleMenuTrigger, true);
-
-  // Allow row click to switch active chat while keeping ⋮ isolated
-  document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) return;
-    const row = e.target.closest && e.target.closest("#historyList .kala-chat-row");
-    if (!row) return;
-    const chatId = row.dataset.chatId;
-    if (!chatId) return;
-    const m = loadMeta();
-    if (m[chatId] && m[chatId].unread) {
-      m[chatId] = { ...m[chatId], unread: false };
-      saveMeta(m);
-      row.classList.remove("is-unread");
-    }
-    setTimeout(() => {
-      if (typeof window.render === "function") {
-        try { window.render(); } catch (_) {}
-      }
-      enhanceHistoryList();
-    }, 30);
-  }, false);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { closePopover(); closeModal(); }
-  });
-
-  function enhanceHistoryList() {
-    if (isEnhancing || popover || activeModal) return;
+  function decorateRows() {
     const list = document.getElementById("historyList");
     if (!list) return;
-    isEnhancing = true;
-    try {
-      const meta = loadMeta();
-      list.querySelectorAll(".kala-section-label").forEach((l) => l.remove());
-      const rows = Array.from(list.children).filter((el) => el.nodeType === 1 && !el.classList.contains("kala-section-label"));
-
-      rows.forEach((row, idx) => {
-        row.classList.add("kala-chat-row");
-        const titleSpan = row.querySelector(".kala-chat-title") || row.querySelector("span.truncate") || row.querySelector("span");
-        let chatId = row.dataset.chatId;
-        if (!chatId) {
-          const onclickAttr = row.getAttribute("onclick") || "";
-          const m = onclickAttr.match(/activeId='([^']+)'/);
-          chatId = m ? m[1] : (titleSpan ? ("title_" + titleSpan.textContent.trim()) : ("chat_" + idx));
-          row.dataset.chatId = chatId;
-        }
-        const info = meta[chatId] || {};
-        if (titleSpan) {
-          titleSpan.classList.add("kala-chat-title");
-          if (info.title && titleSpan.textContent !== info.title) titleSpan.textContent = info.title;
-        }
-        row.classList.toggle("is-unread", !!info.unread);
-        const inlineDel = Array.from(row.querySelectorAll("button")).find((b) => !b.classList.contains("kala-chat-menu-btn"));
-        if (inlineDel) inlineDel.classList.add("kala-inline-del");
-        if (!row.querySelector(".kala-chat-menu-btn")) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "kala-chat-menu-btn";
-          btn.title = "Chat options";
-          btn.setAttribute("aria-label", "Chat options");
-          btn.setAttribute("aria-expanded", "false");
-          btn.innerHTML = "&#8942;";
-          row.appendChild(btn);
-        }
-      });
-
-      const latest = loadMeta();
-      const pinned = rows.filter((r) => !!(latest[r.dataset.chatId] || {}).pinned);
-      const unpinned = rows.filter((r) => !(latest[r.dataset.chatId] || {}).pinned);
-      if (pinned.length) {
-        const pLbl = document.createElement("div");
-        pLbl.className = "kala-section-label";
-        pLbl.textContent = "Pinned";
-        list.appendChild(pLbl);
-        pinned.forEach((r) => list.appendChild(r));
+    const meta = loadMeta();
+    Array.from(list.children).forEach((row, idx) => {
+      if (row.nodeType !== 1) return;
+      row.classList.add("kala-chat-row");
+      let chatId = row.dataset.chatId;
+      if (!chatId) {
+        const onclickAttr = row.getAttribute("onclick") || "";
+        const m = onclickAttr.match(/activeId='([^']+)'/);
+        chatId = m ? m[1] : ("chat_" + idx);
+        row.dataset.chatId = chatId;
       }
-      unpinned.forEach((r) => list.appendChild(r));
-    } finally {
-      isEnhancing = false;
-    }
+      const titleSpan = row.querySelector("span.truncate") || row.querySelector("span");
+      const info = meta[chatId] || {};
+      if (titleSpan) {
+        titleSpan.classList.add("kala-chat-title");
+        if (info.title && titleSpan.textContent !== info.title) titleSpan.textContent = info.title;
+      }
+      row.classList.toggle("is-unread", !!info.unread);
+      const inlineDel = Array.from(row.querySelectorAll("button")).find((b) => !b.classList.contains("kala-chat-menu-btn"));
+      if (inlineDel) inlineDel.classList.add("kala-inline-del");
+      if (!row.querySelector(".kala-chat-menu-btn")) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "kala-chat-menu-btn";
+        btn.title = "Chat options";
+        btn.setAttribute("aria-label", "Chat options");
+        btn.setAttribute("aria-expanded", "false");
+        btn.innerHTML = "&#8942;";
+        row.appendChild(btn);
+      }
+    });
   }
 
-  function openPopover(anchor, row, chatId, titleSpan, inlineDel) {
+  function openPopover(anchor, row, chatId, titleSpan) {
     closePopover();
     const rect = anchor.getBoundingClientRect();
     const meta = loadMeta();
@@ -302,7 +225,7 @@
       const m = loadMeta();
       m[chatId] = { ...m[chatId], pinned: !info.pinned };
       saveMeta(m);
-      enhanceHistoryList();
+      decorateRows();
       toast(info.pinned ? "Unpinned chat" : "Pinned chat");
     });
     add(ICONS.rename, "Rename", "", () => {
@@ -317,11 +240,8 @@
           const m = loadMeta();
           m[chatId] = { ...m[chatId], title: next };
           saveMeta(m);
-          if (window.state && Array.isArray(window.state.chats)) {
-            const hit = window.state.chats.find((c) => c.id === chatId);
-            if (hit) hit.title = next;
-          }
-          enhanceHistoryList();
+          if (window.__kala && window.__kala.renameChat) window.__kala.renameChat(chatId, next);
+          decorateRows();
           toast("Renamed");
         },
       });
@@ -330,7 +250,7 @@
       const m = loadMeta();
       m[chatId] = { ...m[chatId], unread: !info.unread };
       saveMeta(m);
-      enhanceHistoryList();
+      decorateRows();
       toast(!info.unread ? "Marked as unread" : "Marked as read");
     });
     add(ICONS.notebook, "Add to notebook", "", () => {
@@ -361,14 +281,8 @@
           const m = loadMeta();
           delete m[chatId];
           saveMeta(m);
-          if (typeof window.deleteChat === "function" && chatId && !chatId.startsWith("title_")) {
-            window.deleteChat(chatId, new Event("click"));
-          } else if (inlineDel) {
-            inlineDel.click();
-          } else {
-            row.remove();
-          }
-          enhanceHistoryList();
+          if (window.__kala && window.__kala.deleteChat) window.__kala.deleteChat(chatId);
+          else row.remove();
           toast("Conversation deleted");
         },
       });
@@ -379,22 +293,51 @@
     openForId = chatId;
   }
 
-  let timer = null;
-  const schedule = () => {
-    if (isEnhancing) return;
-    clearTimeout(timer);
-    timer = setTimeout(enhanceHistoryList, 80);
-  };
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) e.stopPropagation();
+  }, true);
 
-  function start() {
-    enhanceHistoryList();
-    const list = document.getElementById("historyList") || document.body;
-    new MutationObserver(schedule).observe(list, { childList: true });
+  document.addEventListener("click", (e) => {
+    const menuBtn = e.target.closest && e.target.closest(".kala-chat-menu-btn");
+    if (menuBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const row = menuBtn.closest(".kala-chat-row");
+      if (!row) return;
+      const chatId = row.dataset.chatId;
+      if (popover && openForId === chatId) { closePopover(); return; }
+      const titleSpan = row.querySelector(".kala-chat-title") || row.querySelector("span.truncate") || row.querySelector("span");
+      openPopover(menuBtn, row, chatId, titleSpan);
+      return;
+    }
+
+    if (popover && !popover.contains(e.target)) closePopover();
+
+    const row = e.target.closest && e.target.closest("#historyList .kala-chat-row");
+    if (row && row.dataset.chatId && window.__kala && window.__kala.selectChat) {
+      const m = loadMeta();
+      if (m[row.dataset.chatId] && m[row.dataset.chatId].unread) {
+        m[row.dataset.chatId] = { ...m[row.dataset.chatId], unread: false };
+        saveMeta(m);
+      }
+      window.__kala.selectChat(row.dataset.chatId);
+      setTimeout(decorateRows, 20);
+    }
+  }, true);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closePopover(); closeModal(); }
+  });
+
+  function init() {
+    decorateRows();
+    const list = document.getElementById("historyList");
+    if (list) {
+      new MutationObserver(() => setTimeout(decorateRows, 20)).observe(list, { childList: true });
+    }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start);
-  } else {
-    start();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 })();
