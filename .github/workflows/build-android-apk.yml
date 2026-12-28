@@ -101,13 +101,21 @@ jobs:
           JSON
 
           cd "$CAP_DIR"
-          npm install --no-audit --no-fund --legacy-peer-deps
+          echo "=== PHASE 1: npm install ==="
+          if ! npm install --no-audit --no-fund --legacy-peer-deps; then
+            echo "WARN: npm install failed with google-sign-in plugin; retrying core Capacitor 6 only"
+            node -e 'const fs = require("fs"); const j = JSON.parse(fs.readFileSync("package.json", "utf8")); delete j.dependencies["@capawesome/capacitor-google-sign-in"]; fs.writeFileSync("package.json", JSON.stringify(j, null, 2));'
+            rm -rf node_modules package-lock.json
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+          echo "=== PHASE 2: cap add android ==="
           npx cap add android
+          echo "=== PHASE 3: cap sync android ==="
           npx cap sync android
+          echo "=== PHASE 4: local.properties ==="
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
           printf "sdk.dir=%s\n" "$SDK_DIR" > android/local.properties
-
-          cd android
+          echo "=== PHASE 5: gradle assembleDebug ==="          cd android
           ./gradlew assembleDebug --no-daemon --stacktrace
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
