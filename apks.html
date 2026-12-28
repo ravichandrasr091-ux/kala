@@ -13,8 +13,8 @@
     .sub { font-size:13px; color:#9ca3af; margin-top:4px; }
     a.btn { padding:8px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.14); background:#131720; color:#f3f4f6; text-decoration:none; font-size:13px; }
     a.primary { background:#2563eb; border-color:#3b82f6; }
-    .card { background:#11151d; border:1px solid rgba(255,255,255,0.1); border-radius:14px; overflow:hidden; }
-    table { width:100%; border-collapse:collapse; font-size:13px; }
+    .card { background:#11151d; border:1px solid rgba(255,255,255,0.1); border-radius:14px; overflow-x:auto; }
+    table { width:100%; min-width:720px; border-collapse:collapse; font-size:13px; }
     th, td { padding:12px 14px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.06); }
     th { color:#9ca3af; font-weight:500; background:rgba(255,255,255,0.02); }
     .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; background:rgba(37,99,235,0.2); color:#93c5fd; border:1px solid rgba(59,130,246,0.35); }
@@ -54,18 +54,32 @@
       const meta = document.getElementById("meta");
       const rows = document.getElementById("rows");
       const latestBtn = document.getElementById("latestBtn");
-      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch]);
+      const safeDownloadUrl = (value) => {
+        try {
+          const url = new URL(String(value || ""));
+          return url.protocol === "https:" && url.hostname === "github.com" &&
+            url.pathname.includes("/releases/download/") ? url.href : "";
+        } catch {
+          return "";
+        }
+      };
       try {
-        const res = await fetch("releases/manifest.json?t=" + Date.now());
+        const res = await fetch("releases/manifest.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("Manifest request failed (" + res.status + ").");
         const data = await res.json();
-        const list = Array.isArray(data.releases) ? data.releases : [];
+        if (!data || !Array.isArray(data.releases)) throw new Error("Release manifest has an invalid format.");
+        const list = data.releases.filter(r =>
+          r && typeof r.version === "string" && typeof r.file === "string" &&
+          typeof r.sha256 === "string" && safeDownloadUrl(r.url)
+        );
         meta.textContent = list.length + " build(s) available • " + (data.package || "app.kala.ai");
         if (!list.length) {
           rows.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#9ca3af;">No APK versions uploaded yet.</td></tr>';
           latestBtn.style.display = "none";
           return;
         }
-        latestBtn.href = list[0].url;
+        latestBtn.href = safeDownloadUrl(list[0].url);
         latestBtn.textContent = "Download " + list[0].version;
         rows.innerHTML = list.map((r, i) =>
           '<tr>' +
@@ -74,11 +88,11 @@
             '<td style="color:#9ca3af;">' + esc(r.sizeMB || "-") + ' MB</td>' +
             '<td class="sha" title="' + esc(r.sha256 || "") + '">' + esc(r.sha256 || "-") + '</td>' +
             '<td style="color:#9ca3af;">' + esc(r.releasedAt ? new Date(r.releasedAt).toLocaleDateString() : "-") + '</td>' +
-            '<td><a class="btn" href="' + esc(r.url) + '" download>APK</a></td>' +
+            '<td><a class="btn" href="' + esc(safeDownloadUrl(r.url)) + '">APK</a></td>' +
           '</tr>'
         ).join("");
       } catch (e) {
-        meta.textContent = "Failed to load releases/manifest.json";
+        meta.textContent = e instanceof Error ? e.message : "Failed to load releases/manifest.json";
       }
     })();
   </script>

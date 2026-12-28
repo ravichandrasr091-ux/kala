@@ -49,7 +49,9 @@ jobs:
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
             mv /tmp/cmdtools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
           fi
+          set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          set -o pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
@@ -98,9 +100,16 @@ jobs:
           cd android
           ./gradlew assembleDebug --no-daemon
 
-          TAG="${GITHUB_REF_NAME:-${INPUT_VERSION:-v1.0.0}}"
-          TAG="${TAG#refs/tags/}"
-          NOTES="${INPUT_NOTES:-Kala Android release}"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="${INPUT_VERSION:-v1.0.0}"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "Invalid release version '${TAG}'. Use a tag such as v1.0.0." >&2
+            exit 1
+          fi
+          NOTES="${INPUT_NOTES:-Kala Android ${TAG} release}"
           APK_FILE="kala-${TAG}.apk"
           APK_PATH="$GITHUB_WORKSPACE/${APK_FILE}"
           cp app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
@@ -108,13 +117,16 @@ jobs:
           SHA=$(sha256sum "$APK_PATH" | awk '{print $1}')
           BYTES=$(stat -c%s "$APK_PATH")
           SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $BYTES/1048576}")
+          DELIMITER="$(openssl rand -hex 16)"
           {
             echo "tag=$TAG"
             echo "apk_file=$APK_FILE"
             echo "apk_path=$APK_PATH"
             echo "sha=$SHA"
             echo "size_mb=$SIZE_MB"
-            echo "notes=$NOTES"
+            echo "notes<<$DELIMITER"
+            printf '%s\n' "$NOTES"
+            echo "$DELIMITER"
           } >> "$GITHUB_OUTPUT"
 
       - name: Publish Release via GitHub API
@@ -128,17 +140,61 @@ jobs:
         run: |
           set -euo pipefail
           API="https://api.github.com/repos/${REPO_SLUG}"
-          REL_JSON=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "${API}/releases/tags/${TAG}" || true)
-          UPLOAD_URL=$(echo "$REL_JSON" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")||"{}"); console.log(d.upload_url || "");')
-          if [ -z "$UPLOAD_URL" ]; then
-            REL_JSON=$(curl -fsSL -X POST -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-              -d "$(node -e 'console.log(JSON.stringify({tag_name:process.env.TAG,name:"Kala "+process.env.TAG,body:process.env.NOTES,draft:false,latest:true}))')" \
+          RESPONSE_FILE="$(mktemp)"
+          HTTP_STATUS=$(curl -sS -o "$RESPONSE_FILE" -w "%{http_code}" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "${API}/releases/tags/${TAG}")
+          if [ "$HTTP_STATUS" = "200" ]; then
+            RELEASE_ID=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(d.id||""))' "$RESPONSE_FILE")
+            UPLOAD_URL=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(d.upload_url||"")' "$RESPONSE_FILE")
+            if [ -z "$RELEASE_ID" ] || [ -z "$UPLOAD_URL" ]; then
+              echo "GitHub returned a release without an id or upload URL." >&2
+              exit 1
+            fi
+            curl -fsSL -X PATCH \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d "$(jq -n --arg name "Kala ${TAG}" --arg body "$NOTES" '{name:$name,body:$body,make_latest:"true"}')" \
+              "${API}/releases/${RELEASE_ID}" > "$RESPONSE_FILE"
+          elif [ "$HTTP_STATUS" = "404" ]; then
+            HTTP_STATUS=$(curl -sS -o "$RESPONSE_FILE" -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/json" \
+              -d "$(jq -n --arg tag "$TAG" --arg name "Kala ${TAG}" --arg body "$NOTES" '{tag_name:$tag,name:$name,body:$body,draft:false,prerelease:false,make_latest:"true"}')" \
               "${API}/releases")
-            UPLOAD_URL=$(echo "$REL_JSON" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.upload_url || "");')
+            if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+              cat "$RESPONSE_FILE" >&2
+              exit 1
+            fi
+            UPLOAD_URL=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(d.upload_url||"")' "$RESPONSE_FILE")
+          else
+            cat "$RESPONSE_FILE" >&2
+            echo "Could not look up release for ${TAG} (HTTP ${HTTP_STATUS})." >&2
+            exit 1
+          fi
+          ASSETS_URL=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(d.assets_url||"")' "$RESPONSE_FILE")
+          if [ -n "$ASSETS_URL" ]; then
+            EXISTING_ASSET_ID=$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "${ASSETS_URL}?per_page=100" | jq -r --arg name "$APK_FILE" '[.[] | select(.name==$name) | .id][0] // empty')
+            if [ -n "$EXISTING_ASSET_ID" ]; then
+              curl -fsSL -X DELETE \
+                -H "Authorization: Bearer ${GH_TOKEN}" \
+                -H "Accept: application/vnd.github+json" \
+                "${API}/releases/assets/${EXISTING_ASSET_ID}" >/dev/null
+            fi
           fi
           UPLOAD_BASE="${UPLOAD_URL%%\{*}"
-          curl -fsSL -X POST -H "Authorization: Bearer ${GH_TOKEN}" -H "Content-Type: application/vnd.android.package-archive" \
-            --data-binary @"${APK_PATH}" "${UPLOAD_BASE}?name=${APK_FILE}" >/dev/null
+          ENCODED_APK_FILE=$(jq -rn --arg name "$APK_FILE" '$name|@uri')
+          curl -fsSL -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"${APK_PATH}" \
+            "${UPLOAD_BASE}?name=${ENCODED_APK_FILE}" >/dev/null
 
       - name: Update releases/manifest.json
         env:
@@ -151,6 +207,8 @@ jobs:
           SIZE_MB: ${{ steps.build.outputs.size_mb }}
         run: |
           set -euo pipefail
+          git fetch origin main
+          git switch -C apk-manifest origin/main
           mkdir -p releases
           node -e '
             const fs = require("fs");
@@ -170,8 +228,10 @@ jobs:
           '
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
           git add releases/manifest.json
-          git commit -m "Publish Kala APK ${TAG} manifest" || true
-          git pull --rebase origin main || true
-          git push origin main
+          if git diff --cached --quiet; then
+            echo "Manifest already contains ${TAG}; no commit is needed."
+          else
+            git commit -m "Publish Kala APK ${TAG} manifest"
+            git push origin HEAD:main
+          fi
