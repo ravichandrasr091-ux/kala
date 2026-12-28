@@ -22,7 +22,7 @@
     th, td { padding:11px 14px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.06); }
     th { color:#9ca3af; font-weight:500; background:rgba(255,255,255,0.02); }
     .gate { max-width:440px; margin:80px auto; padding:28px; border-radius:14px; background:#11151d; border:1px solid rgba(255,255,255,0.12); text-align:center; }
-    .gate input { width:100%; box-sizing:border-box; margin:12px 0; }
+    .gate input { width:100%; box-sizing:border-box; margin:10px 0; }
     .err { color:#f87171; font-size:12px; min-height:16px; margin-bottom:8px; }
   </style>
 </head>
@@ -32,48 +32,27 @@
     (async function () {
       const ADMIN_EMAIL = "ravichandrasr091@gmail.com".toLowerCase();
       const API_BASE = (window.KALA_API_BASE || "https://kala-ai.ravichandrasr091.workers.dev").replace(/\/$/, "");
+      const KEY_STORE = "kala_admin_api_key";
       const LOG_KEY = "kala_dev_users_local_v1";
       const app = document.getElementById("app");
 
-      function getCurrentUser() {
-        for (const st of [window.localStorage, window.sessionStorage]) {
-          if (!st) continue;
-          for (let i = 0; i < st.length; i++) {
-            const k = st.key(i);
-            const raw = st.getItem(k) || "";
-            if (raw.toLowerCase().includes(ADMIN_EMAIL)) {
-              try {
-                const p = JSON.parse(raw);
-                const email = (p?.email || p?.user?.email || ADMIN_EMAIL).toLowerCase();
-                if (email === ADMIN_EMAIL) return { email, name: p?.name || p?.user?.name || "Ravichandra S R" };
-              } catch (_) {
-                return { email: ADMIN_EMAIL, name: "Ravichandra S R" };
-              }
-            }
-          }
-        }
-        return null;
-      }
-
-      const me = getCurrentUser();
-      if (!me) {
+      const savedKey = localStorage.getItem(KEY_STORE) || "";
+      if (!savedKey) {
         app.innerHTML =
           '<div class="gate">' +
             '<h2>Developer Dashboard</h2>' +
-            '<p style="color:#9ca3af;font-size:13px;">Enter the authorized developer email to unlock this browser session.</p>' +
-            '<input id="devEmailInput" type="email" placeholder="you@gmail.com" autocomplete="email" />' +
+            '<p style="color:#9ca3af;font-size:13px;">Enter your Worker ADMIN_API_KEY to load live users from Cloudflare KV.</p>' +
+            '<input id="keyInput" type="password" placeholder="ADMIN_API_KEY" autocomplete="current-password" />' +
             '<div class="err" id="devErr"></div>' +
             '<div style="display:flex;gap:8px;justify-content:center;">' +
-              '<button id="devUnlock" class="primary" type="button">Unlock</button>' +
+              '<button id="unlockBtn" class="primary" type="button">Unlock</button>' +
               '<a class="btn" href="./">Back to Kala</a>' +
             '</div>' +
           '</div>';
-        document.getElementById("devUnlock").onclick = () => {
-          const val = (document.getElementById("devEmailInput").value || "").trim().toLowerCase();
-          if (val !== ADMIN_EMAIL) {
-            document.getElementById("devErr").textContent = "Access Restricted: unauthorized email.";
-            return;
-          }
+        document.getElementById("unlockBtn").onclick = () => {
+          const val = (document.getElementById("keyInput").value || "").trim();
+          if (!val) { document.getElementById("devErr").textContent = "Please enter your ADMIN_API_KEY."; return; }
+          localStorage.setItem(KEY_STORE, val);
           localStorage.setItem("kala_user", JSON.stringify({ email: ADMIN_EMAIL, name: "Ravichandra S R" }));
           location.reload();
         };
@@ -83,41 +62,52 @@
       app.innerHTML =
         '<div class="wrap">' +
           '<div class="top">' +
-            '<div><div class="title">Developer Dashboard</div><div class="meta" id="meta">Loading users...</div></div>' +
+            '<div><div class="title">Developer Dashboard</div><div class="meta" id="meta">Loading users from Cloudflare KV...</div></div>' +
             '<div class="actions">' +
               '<input id="search" placeholder="Search name or email..." />' +
+              '<button id="refreshBtn">Refresh</button>' +
               '<button id="exportBtn">Export CSV</button>' +
               '<button id="lockBtn">Lock</button>' +
               '<a class="btn primary" href="./">Back to Kala</a>' +
             '</div>' +
           '</div>' +
-          '<div class="card"><table><thead><tr><th>Name</th><th>Email</th><th>Provider</th><th>Last Login</th></tr></thead><tbody id="rows"></tbody></table></div>' +
+          '<div class="card"><table><thead><tr><th>Name</th><th>Email</th><th>Provider</th><th>Logins</th><th>Last Login</th></tr></thead><tbody id="rows"></tbody></table></div>' +
         '</div>';
 
+      document.getElementById("refreshBtn").onclick = () => location.reload();
       document.getElementById("lockBtn").onclick = () => {
-        localStorage.removeItem("kala_user");
+        localStorage.removeItem(KEY_STORE);
         location.reload();
       };
-
-      let users = [];
-      let source = "local";
-      try {
-        const token = localStorage.getItem("kala_auth_token") || localStorage.getItem("kala_token") || "";
-        const headers = token ? { Authorization: "Bearer " + token } : {};
-        const res = await fetch(API_BASE + "/v1/admin/users?email=" + encodeURIComponent(ADMIN_EMAIL), { headers });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.users)) { users = data.users; source = "Cloudflare KV"; }
-        }
-      } catch (_) {}
-      if (!users.length) {
-        try { users = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch (_) {}
-      }
 
       const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       const meta = document.getElementById("meta");
       const tbody = document.getElementById("rows");
       const search = document.getElementById("search");
+
+      let users = [];
+      let source = "";
+      try {
+        const res = await fetch(API_BASE + "/v1/admin/users", {
+          headers: { Authorization: "Bearer " + savedKey }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          users = Array.isArray(data.users) ? data.users : [];
+          source = "Cloudflare KV";
+        } else if (res.status === 403) {
+          source = "Invalid ADMIN_API_KEY (403) — click Lock to re-enter";
+        } else {
+          source = "Worker HTTP " + res.status;
+        }
+      } catch (err) {
+        source = "Worker error: " + (err?.message || "network");
+      }
+
+      if (!users.length && source !== "Cloudflare KV") {
+        try { users = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch (_) {}
+      }
+
       meta.textContent = users.length + " user(s) • source: " + source;
 
       function render() {
@@ -125,14 +115,14 @@
         const list = users.filter((u) => ((u.name || "") + " " + (u.email || "")).toLowerCase().includes(q));
         tbody.innerHTML = list.length ? list.map((u) => {
           const dt = u.lastLogin || u.last_login || "";
-          return '<tr><td>' + esc(u.name || "-") + '</td><td style="color:#93c5fd;">' + esc(u.email || "-") + '</td><td style="color:#9ca3af;">' + esc(u.provider || "email") + '</td><td style="color:#9ca3af;">' + esc(dt ? new Date(dt).toLocaleString() : "-") + '</td></tr>';
-        }).join("") : '<tr><td colspan="4" style="text-align:center;color:#9ca3af;">No matching users yet.</td></tr>';
+          return '<tr><td>' + esc(u.name || "-") + '</td><td style="color:#93c5fd;">' + esc(u.email || "-") + '</td><td style="color:#9ca3af;">' + esc(u.provider || "google") + '</td><td style="color:#9ca3af;">' + esc(u.loginCount || 1) + '</td><td style="color:#9ca3af;">' + esc(dt ? new Date(dt).toLocaleString() : "-") + '</td></tr>';
+        }).join("") : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;">No matching users yet.</td></tr>';
       }
 
       render();
       search.addEventListener("input", render);
       document.getElementById("exportBtn").addEventListener("click", () => {
-        const csv = ["Name,Email,Provider,Last Login"].concat(users.map((u) => [u.name, u.email, u.provider || "email", u.lastLogin || u.last_login || ""].map((v) => '"' + String(v || "").replace(/"/g, '""') + '"').join(","))).join("\n");
+        const csv = ["Name,Email,Provider,Logins,Last Login"].concat(users.map((u) => [u.name, u.email, u.provider || "google", u.loginCount || 1, u.lastLogin || u.last_login || ""].map((v) => '"' + String(v || "").replace(/"/g, '""') + '"').join(","))).join("\n");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
         a.download = "kala-users.csv";
