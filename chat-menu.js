@@ -549,11 +549,14 @@
   });
 
   function hideUnusedSyncRow() {
-      const rail = document.getElementById("rail");
+      const rail = document.getElementById("rail") || document.querySelector("aside");
       if (!rail) return;
-      Array.from(rail.children).forEach((el) => {
-        const t = (el.textContent || "").trim();
-        if (t === "Sync" && el.querySelectorAll("button,a").length === 0) {
+      // Search direct children and nested rows for the Sync strip
+      const nodes = rail.querySelectorAll("div, section, footer");
+      nodes.forEach((el) => {
+        if (el.id === "historyList" || el.id === "kalaPinnedSection" || el.id === "kalaPinnedList") return;
+        const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (text === "Sync" && el.getBoundingClientRect().height < 80) {
           el.classList.add("kala-sync-hidden");
         }
       });
