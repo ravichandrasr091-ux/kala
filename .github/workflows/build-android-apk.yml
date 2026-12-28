@@ -124,7 +124,7 @@ jobs:
           echo "=== DEBUG APK SHA-1 (add to Google Cloud Android OAuth Client) ==="
           keytool -printcert -jarfile "$APK_PATH" | grep -i "SHA1:" || true
 
-          TAG="${GITHUB_REF_NAME:-${INPUT_VERSION:-v2.0.0}}"
+          TAG="${INPUT_VERSION:-${GITHUB_REF_NAME:-v2.0.0}}"
           TAG="${TAG#refs/tags/}"
           NOTES="${INPUT_NOTES:-Kala standalone Android build}"
           APK_FILE="kala-${TAG}.apk"
@@ -143,7 +143,7 @@ jobs:
             echo "notes=$NOTES"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Publish Release via GitHub API
+      - name: Publish Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO_SLUG: ${{ github.repository }}
@@ -153,18 +153,12 @@ jobs:
           APK_PATH: ${{ steps.build.outputs.apk_path }}
         run: |
           set -euo pipefail
-          API="https://api.github.com/repos/${REPO_SLUG}"
-          REL_JSON=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "${API}/releases/tags/${TAG}" || true)
-          UPLOAD_URL=$(echo "$REL_JSON" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")||"{}"); console.log(d.upload_url || "");')
-          if [ -z "$UPLOAD_URL" ]; then
-            REL_JSON=$(curl -fsSL -X POST -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
-              -d "$(node -e 'console.log(JSON.stringify({tag_name:process.env.TAG,name:"Kala "+process.env.TAG,body:process.env.NOTES,draft:false,latest:true}))')" \
-              "${API}/releases")
-            UPLOAD_URL=$(echo "$REL_JSON" | node -e 'const d = JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(d.upload_url || "");')
+          if gh release view "$TAG" --repo "$REPO_SLUG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --repo "$REPO_SLUG" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" --repo "$REPO_SLUG" \
+              --title "Kala $TAG" --notes "$NOTES"
           fi
-          UPLOAD_BASE="${UPLOAD_URL%%\{*}"
-          curl -fsSL -X POST -H "Authorization: Bearer ${GH_TOKEN}" -H "Content-Type: application/vnd.android.package-archive" \
-            --data-binary @"${APK_PATH}" "${UPLOAD_BASE}?name=${APK_FILE}" >/dev/null
 
       - name: Update releases/manifest.json
         env:
