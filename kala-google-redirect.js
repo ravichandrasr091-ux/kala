@@ -305,3 +305,41 @@
     handleRedirect();
   }
 })();
+
+// --- Capacitor Android deep-link handoff (app.kala.ai://auth#credential=...) ---
+(function () {
+  function handleAppUrl(url) {
+    if (!url || url.indexOf("app.kala.ai://auth") !== 0) return;
+    var hashIndex = url.indexOf("#");
+    var queryIndex = url.indexOf("?");
+    var raw = hashIndex >= 0 ? url.slice(hashIndex + 1) : (queryIndex >= 0 ? url.slice(queryIndex + 1) : "");
+    var params = new URLSearchParams(raw);
+    var token = params.get("credential") || params.get("id_token") || params.get("token");
+    if (!token) return;
+    try { localStorage.setItem("kala_google_id_token", token); } catch (_) {}
+    if (typeof window.kalaVerifyGoogleToken === "function") {
+      Promise.resolve(window.kalaVerifyGoogleToken(token)).catch(function (err) {
+        console.error("Deep-link auth verify failed:", err);
+      });
+    }
+  }
+
+  function attachListener() {
+    var cap = window.Capacitor;
+    if (!cap || !cap.Plugins || !cap.Plugins.App || typeof cap.Plugins.App.addListener !== "function") return;
+    cap.Plugins.App.addListener("appUrlOpen", function (event) {
+      handleAppUrl(event && event.url);
+    });
+    if (typeof cap.Plugins.App.getLaunchUrl === "function") {
+      cap.Plugins.App.getLaunchUrl().then(function (res) {
+        if (res && res.url) handleAppUrl(res.url);
+      }).catch(function () {});
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", attachListener);
+  } else {
+    attachListener();
+  }
+})();
