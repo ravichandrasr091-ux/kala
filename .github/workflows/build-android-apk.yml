@@ -16,6 +16,7 @@ on:
         default: "Kala Android release"
 
 permissions:
+  actions: write
   contents: write
 
 jobs:
@@ -235,3 +236,9 @@ jobs:
             git commit -m "Publish Kala APK ${TAG} manifest"
             git push origin HEAD:main
           fi
+          curl -fsSL -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            -d '{"ref":"main"}' \
+            "https://api.github.com/repos/${REPO_SLUG}/actions/workflows/static.yml/dispatches" >/dev/null
