@@ -281,6 +281,25 @@
 
   </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<style id="kala-mobile-header-fix">
+  @media (max-width: 640px) {
+    header, nav, [class*="topbar"], [class*="header"] {
+      gap: 6px !important;
+      padding-left: 10px !important;
+      padding-right: 10px !important;
+    }
+    header button, nav button {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      font-size: 11px !important;
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+    }
+    header [class*="quota"], header [class*="count"], header span.font-mono {
+      display: none !important;
+    }
+  }
+</style>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -1412,100 +1431,108 @@ if (typeof _origOpenKalaSettings === "function") {
 })();
 </script>
 
+
 <script>
 (function() {
-  var activeController = null;
-  var pendingCount = 0;
-  var savedHTML = null;
-  var savedTitle = null;
-  var savedAria = null;
-  var isBusy = false;
+  // --- Inline Send <-> Stop Button Swap ---
+  var controllers = new Set();
+  var savedState = new WeakMap();
 
-  function findSendButton() {
-    var form = document.querySelector("form");
-    if (form) {
-      var submit = form.querySelector('button[type="submit"]');
-      if (submit) return submit;
+  function getComposerSendButton() {
+    var input = document.querySelector('textarea[placeholder*="Kala" i], textarea, input[placeholder*="Kala" i]');
+    var container = input ? (input.closest('form') || (input.parentElement && input.parentElement.parentElement) || document) : document;
+    var candidates = Array.from(container.querySelectorAll('button'));
+    if (!candidates.length) candidates = Array.from(document.querySelectorAll('button'));
+    for (var i = candidates.length - 1; i >= 0; i--) {
+      var b = candidates[i];
+      var label = ((b.getAttribute("aria-label") || "") + " " + (b.title || "") + " " + (b.id || "")).toLowerCase();
+      if (/mic|voice|attach|upload|settings|clear|new chat/.test(label) && !/send|submit|stop/.test(label)) continue;
+      var rect = b.getBoundingClientRect();
+      if (rect.width >= 28 && rect.height >= 28) return b;
     }
-    var btns = document.querySelectorAll("button");
-    for (var i = btns.length - 1; i >= 0; i--) {
-      var b = btns[i];
-      if (b.id && /send/i.test(b.id)) return b;
-      var txt = (b.textContent || "").trim();
-      if (txt === "↑" || /send/i.test(b.getAttribute("aria-label") || "")) return b;
-    }
-    return null;
+    return candidates[candidates.length - 1] || null;
   }
 
-  function setBusy(busy) {
-    isBusy = busy;
-    var btn = findSendButton();
+  function renderStopState(active) {
+    var btn = getComposerSendButton();
     if (!btn) return;
-    if (busy) {
-      if (savedHTML === null) {
-        savedHTML = btn.innerHTML;
-        savedTitle = btn.getAttribute("title") || "";
-        savedAria = btn.getAttribute("aria-label") || "";
+    if (active) {
+      if (!savedState.has(btn)) {
+        savedState.set(btn, {
+          html: btn.innerHTML,
+          title: btn.getAttribute("title"),
+          aria: btn.getAttribute("aria-label")
+        });
       }
       btn.disabled = false;
+      btn.dataset.kalaStopActive = "1";
       btn.setAttribute("title", "Stop generating");
       btn.setAttribute("aria-label", "Stop generating");
-      btn.setAttribute("data-kala-stop", "1");
-      btn.innerHTML = '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:currentColor;"></span>';
+      btn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:currentColor;"></span>';
     } else {
-      if (savedHTML !== null) {
-        btn.innerHTML = savedHTML;
-        if (savedTitle) btn.setAttribute("title", savedTitle); else btn.removeAttribute("title");
-        if (savedAria) btn.setAttribute("aria-label", savedAria); else btn.removeAttribute("aria-label");
-        savedHTML = null;
+      var prev = savedState.get(btn);
+      if (prev) {
+        btn.innerHTML = prev.html;
+        if (prev.title !== null) btn.setAttribute("title", prev.title); else btn.removeAttribute("title");
+        if (prev.aria !== null) btn.setAttribute("aria-label", prev.aria); else btn.removeAttribute("aria-label");
+        savedState.delete(btn);
       }
-      btn.removeAttribute("data-kala-stop");
+      delete btn.dataset.kalaStopActive;
     }
   }
 
   window.stopKalaGeneration = function() {
-    if (activeController) {
-      activeController.abort();
-      activeController = null;
-    }
-    pendingCount = 0;
-    setBusy(false);
+    controllers.forEach(function(c) { try { c.abort(); } catch (e) {} });
+    controllers.clear();
+    renderStopState(false);
   };
 
-  // Intercept clicks on the Send button while it is showing Stop (capture phase)
   document.addEventListener("click", function(e) {
-    if (!isBusy) return;
-    var stopBtn = e.target.closest('button[data-kala-stop="1"]');
-    if (stopBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      window.stopKalaGeneration();
-    }
+    var btn = e.target.closest('button[data-kala-stop-active="1"]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.stopKalaGeneration();
   }, true);
 
   var _prevFetch = window.fetch;
   window.fetch = function(input, init) {
     var url = typeof input === "string" ? input : (input && input.url) || "";
-    var isKalaRun = url.indexOf("/v1/chat/completions") >= 0 || url.indexOf("/v1/research") >= 0;
-    if (!isKalaRun) return _prevFetch.apply(this, arguments);
+    var isGen = /\/v1\/(chat\/completions|research|responses)/.test(url);
+    if (!isGen) return _prevFetch.apply(this, arguments);
 
+    var controller = new AbortController();
     var opts = Object.assign({}, init || {});
-    if (!opts.signal) {
-      activeController = new AbortController();
-      opts.signal = activeController.signal;
+    if (opts.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener("abort", function() { controller.abort(); }, { once: true });
     }
+    opts.signal = controller.signal;
 
-    pendingCount++;
-    setBusy(true);
+    controllers.add(controller);
+    renderStopState(true);
 
     return _prevFetch.call(this, input, opts).finally(function() {
-      pendingCount = Math.max(0, pendingCount - 1);
-      if (pendingCount === 0) {
-        activeController = null;
-        setBusy(false);
-      }
+      controllers.delete(controller);
+      renderStopState(controllers.size > 0);
     });
   };
+
+  // --- Top-bar Sign out sync ---
+  function updateTopSignOut() {
+    var outBtn = document.getElementById("kalaTopSignOutBtn");
+    var authBtn = document.getElementById("kalaTopAuthBtn");
+    var auth = typeof window.getKalaAuth === "function" ? window.getKalaAuth() : null;
+    if (outBtn) {
+      if (auth && (auth.token || auth.email)) outBtn.classList.remove("hidden");
+      else outBtn.classList.add("hidden");
+    }
+    if (authBtn) {
+      authBtn.textContent = (auth && auth.email) ? auth.email.split("@")[0] : "Log in";
+    }
+  }
+  setInterval(updateTopSignOut, 600);
+  window.addEventListener("DOMContentLoaded", updateTopSignOut);
 })();
 </script><!-- /kala-stop -->
 </body>
