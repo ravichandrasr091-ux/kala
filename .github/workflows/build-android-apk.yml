@@ -94,6 +94,9 @@ jobs:
             "appName": "Kala",
             "webDir": "www",
             "plugins": {
+              "CapacitorHttp": {
+                "enabled": true
+              },
               "GoogleSignIn": {
                 "serverClientId": "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com"
               }
