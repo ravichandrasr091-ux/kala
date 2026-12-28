@@ -31,7 +31,7 @@ jobs:
           node-version: "22"
 
       - name: Setup Java 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "21"
@@ -72,28 +72,8 @@ jobs:
             echo "notes=$NOTES"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Upload GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ steps.build.outputs.tag }}
-          name: Kala ${{ steps.build.outputs.tag }}
-          body: ${{ steps.build.outputs.notes }}
-          files: ${{ steps.build.outputs.apk_file }}
-
-      - name: Update manifest.json
-        env:
-          REPO_SLUG: ${{ github.repository }}
-          TAG: ${{ steps.build.outputs.tag }}
-          APK_FILE: ${{ steps.build.outputs.apk_file }}
-          SHA: ${{ steps.build.outputs.sha }}
-          SIZE_MB: ${{ steps.build.outputs.size_mb }}
-          NOTES: ${{ steps.build.outputs.notes }}
-        run: |
-          set -e
-          node -e 'const fs=require("fs");const p="releases/manifest.json";const d=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,"utf8")):{app:"Kala",package:"app.kala.ai",releases:[]};const e={version:process.env.TAG,file:process.env.APK_FILE,url:`https://github.com/${process.env.REPO_SLUG}/releases/download/${process.env.TAG}/${process.env.APK_FILE}`,notes:process.env.NOTES||"Kala Android release",sizeMB:Number(process.env.SIZE_MB),sha256:process.env.SHA,releasedAt:new Date().toISOString()};d.releases=[e,...(d.releases||[]).filter(r=>r.version!==process.env.TAG)];fs.writeFileSync(p,JSON.stringify(d,null,2)+"\n");'
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add releases/manifest.json
-          git commit -m "Update APK manifest for ${{ steps.build.outputs.tag }}" || true
-          git pull --rebase origin main || true
-          git push origin main
+          name: kala-${{ steps.build.outputs.tag }}
+          path: ${{ steps.build.outputs.apk_file }}
