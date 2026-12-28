@@ -325,8 +325,8 @@
 
     <div class="p-3 border-t line flex items-center justify-between text-xs">
       <div class="flex items-center gap-2 px-2 py-1.5 text-slate-200 truncate">
-        <span id="quotaDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span id="quotaText">1000/1000 today</span>
+        <span id="quotaDot" class="w-2 h-2 rounded-full bg-emerald-400 hidden"></span>
+        <span class="hidden"><span id="quotaText">1000/1000 today</span></span>
       </div>
       <button onclick="refreshUsage()" aria-label="Refresh daily quota" title="Refresh quota" class="min-w-[44px] min-h-[44px] text-[11px] text-slate-400 hover:text-white">Sync</button>
     </div>
@@ -376,7 +376,7 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300">1000 / 1000 today</span>
+        <span class="hidden"><span id="headerQuota" class="hidden sm:inline-flex text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/[0.05] text-slate-300 hidden">1000 / 1000 today</span></span>
         <button type="button" onclick="openKalaSettings()" class="text-xs px-3 py-1.5 rounded-full text-slate-200 hover:text-white border border-white/15 hover:bg-white/[0.08] transition">Settings</button>
           <button onclick="clearCurrentChat()" class="text-xs px-3 py-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/5">Clear</button>
       </div>
@@ -1047,9 +1047,9 @@
         <button type="button" data-stab="privacy" onclick="switchKalaSettingsTab('privacy')" class="kala-stab w-full text-left rounded-lg px-3 py-2 text-slate-400 hover:bg-white/5 hover:text-white">Data &amp; Privacy</button>
       </div>
       <div class="p-5 overflow-y-auto space-y-4 text-sm">
-        <div id="stab-usage" class="kala-spanel space-y-3">
+        <div id="stab-usage" class="kala-spanel space-y-3 hidden">
           <div class="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-1.5 text-xs">
-            <div class="flex justify-between"><span class="text-slate-400">Daily Quota</span><span id="ksQuotaVal" class="font-mono text-emerald-300">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Daily Quota</span><span id="ksQuotaVal" class="font-mono text-emerald-300 hidden">-</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Worker Health</span><span id="ksHealthVal" class="font-mono text-slate-200">Checking...</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Model Alias</span><span class="font-mono text-slate-200">kala:latest</span></div>
           </div>
