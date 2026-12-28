@@ -330,6 +330,21 @@
       </div>
       <button onclick="refreshUsage()" aria-label="Refresh daily quota" title="Refresh quota" class="min-w-[44px] min-h-[44px] text-[11px] text-slate-400 hover:text-white">Sync</button>
     </div>
+<!-- KALA_RAIL_V2_START -->
+      <div class="px-3 py-2 border-t border-white/10 space-y-0.5 text-[12px] text-slate-300">
+        <button type="button" onclick="kalaOpenDrawer('Library')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Library</span><span class="opacity-50">&#8599;</span></button>
+        <button type="button" onclick="kalaOpenDrawer('Images')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Images</span><span class="opacity-50">&#8599;</span></button>
+        <button type="button" onclick="kalaOpenDrawer('Scheduled')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Scheduled</span><span class="opacity-50">&#8599;</span></button>
+        <button type="button" onclick="kalaOpenDrawer('Notebooks')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left"><span>Notebooks</span><span class="opacity-50">&#8599;</span></button>
+      </div>
+      <div class="px-3 py-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[12px]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-6 h-6 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-[11px] font-semibold shrink-0">R</span>
+          <span class="truncate text-slate-200">Ravichandra</span>
+        </div>
+        <button type="button" onclick="window.print()" class="px-2 py-1 rounded-md border border-white/15 text-[11px] text-slate-200 hover:bg-white/10 shrink-0">PDF</button>
+      </div>
+<!-- KALA_RAIL_V2_END -->
   </aside>
   <button id="railBackdrop" class="hidden fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden" aria-label="Close navigation menu" onclick="closeRail()"></button>
 
@@ -1639,8 +1654,20 @@ if (typeof _origOpenKalaSettings === "function") {
   window.addEventListener("beforeunload", syncActiveThread);
 })();
 </script><!-- /kala-history-guard -->
+<!-- KALA_DRAWER_HELPER_START -->
+<style>@media print { #rail, #mainHeader, #artifactDrawer, form { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }</style>
+<script>
+window.kalaOpenDrawer = function(label) {
+  var d = document.getElementById("artifactDrawer");
+  if (!d) return;
+  d.setAttribute("aria-hidden", "false");
+  d.classList.add("open");
+  var h = d.querySelector(".artifact-header");
+  if (h) h.textContent = "Kala - " + label;
+};
+</script>
+<!-- KALA_DRAWER_HELPER_END -->
 </body>
 </html>
-
 
 
