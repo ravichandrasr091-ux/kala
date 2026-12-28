@@ -222,54 +222,55 @@
   </script>
 <script>
 (function() {
-  var KEY_STORE = "kala_api_keys_v2";
-  function loadKeys() {
-    try { return JSON.parse(localStorage.getItem(KEY_STORE) || "[]"); } catch(_) { return []; }
-  }
-  function saveKeys(list) {
-    localStorage.setItem(KEY_STORE, JSON.stringify(list));
-  }
-  function makeKey() {
-    var bytes = new Uint8Array(24);
-    crypto.getRandomValues(bytes);
-    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    var out = "kala_sk_";
-    for (var i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
-    return out;
-  }
-  function formatDate(ts) {
-    if (!ts) return "Never";
-    return new Date(ts).toLocaleDateString();
-  }
-  function renderKeys() {
+  var API_BASE = "https://kala-ai.ravichandrasr091.workers.dev";
+  function formatDate(ts) { return ts ? new Date(ts).toLocaleDateString() : "Never"; }
+
+  async function renderKeys() {
     var body = document.getElementById("apiKeyList");
     if (!body) return;
-    var list = loadKeys();
-    var now = Date.now();
-    if (!list.length) {
-      body.innerHTML = '<tr><td colspan="5" class="py-4 text-slate-500">No secret keys yet. Click <strong>+ Create new secret key</strong> to get started.</td></tr>';
-      return;
+    body.innerHTML = '<tr><td colspan="5" class="py-3 text-slate-400">Loading keys...</td></tr>';
+    try {
+      var res = await fetch(API_BASE + "/v1/keys");
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
+      var list = data.keys || [];
+      var now = Date.now();
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="5" class="py-4 text-slate-500">No secret keys yet. Click <strong>+ Create new secret key</strong>.</td></tr>';
+        return;
+      }
+      body.innerHTML = list.map(function(item) {
+        var expired = item.expiresAt && item.expiresAt < now;
+        var status = !item.active
+          ? '<span class="text-rose-400">Revoked</span>'
+          : (expired ? '<span class="text-amber-400">Expired</span>' : formatDate(item.expiresAt));
+        return '<tr class="border-b border-white/5">' +
+          '<td class="py-2.5 pr-3 text-slate-200 font-medium">' + item.name + '</td>' +
+          '<td class="py-2.5 pr-3 font-mono text-slate-400">' + item.prefix + '</td>' +
+          '<td class="py-2.5 pr-3 text-slate-400">' + formatDate(item.createdAt) + '</td>' +
+          '<td class="py-2.5 pr-3 text-slate-400">' + status + '</td>' +
+          '<td class="py-2.5 text-right">' +
+            (item.active
+              ? '<button type="button" data-revoke="' + item.id + '" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10">Revoke</button>'
+              : '<span class="text-slate-600 text-[11px]">Revoked</span>') +
+          '</td>' +
+        '</tr>';
+      }).join("");
+      body.querySelectorAll("button[data-revoke]").forEach(function(btn) {
+        btn.onclick = async function() {
+          btn.disabled = true;
+          var r = await fetch(API_BASE + "/v1/keys/revoke", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: btn.dataset.revoke })
+          });
+          if (!r.ok) { alert("Failed to revoke key on Worker"); btn.disabled = false; return; }
+          renderKeys();
+        };
+      });
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="5" class="py-3 text-rose-400">Worker /v1/keys unavailable: ' + e.message + '</td></tr>';
     }
-    body.innerHTML = list.map(function(item, idx) {
-      var expired = item.expiresAt && item.expiresAt < now;
-      var expText = item.expiresAt ? (expired ? '<span class="text-rose-400">Expired</span>' : formatDate(item.expiresAt)) : "Never";
-      return '<tr class="border-b border-white/5">' +
-        '<td class="py-2.5 pr-3 text-slate-200 font-medium">' + item.name + '</td>' +
-        '<td class="py-2.5 pr-3 font-mono text-slate-400">' + item.prefix + '</td>' +
-        '<td class="py-2.5 pr-3 text-slate-400">' + formatDate(item.createdAt) + '</td>' +
-        '<td class="py-2.5 pr-3 text-slate-400">' + expText + '</td>' +
-        '<td class="py-2.5 text-right"><button type="button" data-revoke="' + idx + '" class="px-2.5 py-1 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10">Revoke</button></td>' +
-      '</tr>';
-    }).join("");
-    body.querySelectorAll("button[data-revoke]").forEach(function(btn) {
-      btn.onclick = function() {
-        var i = Number(btn.dataset.revoke);
-        var cur = loadKeys();
-        cur.splice(i, 1);
-        saveKeys(cur);
-        renderKeys();
-      };
-    });
   }
 
   var modal = document.getElementById("createKeyModal");
@@ -302,17 +303,19 @@
 
   var confirmBtn = document.getElementById("confirmCreateKeyBtn");
   if (confirmBtn) {
-    confirmBtn.onclick = function() {
-      var name = (nameInput.value || "").trim() || ("Key " + (loadKeys().length + 1));
+    confirmBtn.onclick = async function() {
+      confirmBtn.disabled = true;
+      var name = (nameInput.value || "").trim() || "API Key";
       var days = Number(expSelect.value || "0");
-      var raw = makeKey();
-      var prefix = raw.slice(0, 11) + "..." + raw.slice(-4);
-      var now = Date.now();
-      var expiresAt = days > 0 ? now + days * 86400000 : 0;
-      var list = loadKeys();
-      list.unshift({ name: name, prefix: prefix, createdAt: now, expiresAt: expiresAt });
-      saveKeys(list);
-      createdInput.value = raw;
+      var res = await fetch(API_BASE + "/v1/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name, days: days })
+      });
+      var data = await res.json();
+      confirmBtn.disabled = false;
+      if (!res.ok || !data.key) { alert(data.detail || data.error || "Failed to create key"); return; }
+      createdInput.value = data.key;
       stepForm.classList.add("hidden");
       stepDone.classList.remove("hidden");
     };
