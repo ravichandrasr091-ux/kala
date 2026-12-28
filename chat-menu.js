@@ -189,6 +189,26 @@
   }, true);
   document.addEventListener("click", handleMenuTrigger, true);
 
+  // Allow row click to switch active chat while keeping ⋮ isolated
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest(".kala-chat-menu-btn")) return;
+    const row = e.target.closest && e.target.closest("#historyList .kala-chat-row");
+    if (!row) return;
+    const chatId = row.dataset.chatId;
+    if (!chatId) return;
+    const m = loadMeta();
+    if (m[chatId] && m[chatId].unread) {
+      m[chatId] = { ...m[chatId], unread: false };
+      saveMeta(m);
+      row.classList.remove("is-unread");
+    }
+    setTimeout(() => {
+      if (typeof window.render === "function") {
+        try { window.render(); } catch (_) {}
+      }
+      enhanceHistoryList();
+    }, 30);
+  }, false);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { closePopover(); closeModal(); }
   });
