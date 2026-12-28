@@ -300,6 +300,30 @@
     }
   }
 </style>
+<style id="kala-chat-menu-style">
+  .kala-chat-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-radius: 10px; }
+  .kala-chat-row.is-unread .kala-chat-title::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
+    background: #60a5fa; margin-right: 6px; vertical-align: middle;
+  }
+  .kala-chat-menu-btn {
+    flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px; border: 0;
+    background: transparent; color: #9ca3af; cursor: pointer; display: grid; place-items: center;
+  }
+  .kala-chat-menu-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .kala-chat-popover {
+    position: fixed; z-index: 9999; min-width: 185px; padding: 6px; border-radius: 12px;
+    background: #1b1d21; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+  }
+  .kala-chat-popover button {
+    width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 0; border-radius: 8px; background: transparent; color: #e5e7eb;
+    font-size: 13px; text-align: left; cursor: pointer;
+  }
+  .kala-chat-popover button:hover { background: rgba(255,255,255,0.08); }
+  .kala-chat-popover button.danger { color: #f87171; }
+  .kala-section-label { font-size: 11px; color: #9ca3af; padding: 8px 8px 4px; letter-spacing: 0.02em; }
+</style>
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -572,7 +596,201 @@
   }
   function artifactDocument(source, language) {
     const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`;
-    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style></head><body>${content}</body></html>`;
+    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style><style id="kala-chat-menu-style">
+  .kala-chat-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-radius: 10px; }
+  .kala-chat-row.is-unread .kala-chat-title::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
+    background: #60a5fa; margin-right: 6px; vertical-align: middle;
+  }
+  .kala-chat-menu-btn {
+    flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px; border: 0;
+    background: transparent; color: #9ca3af; cursor: pointer; display: grid; place-items: center;
+  }
+  .kala-chat-menu-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .kala-chat-popover {
+    position: fixed; z-index: 9999; min-width: 185px; padding: 6px; border-radius: 12px;
+    background: #1b1d21; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+  }
+  .kala-chat-popover button {
+    width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 0; border-radius: 8px; background: transparent; color: #e5e7eb;
+    font-size: 13px; text-align: left; cursor: pointer;
+  }
+  .kala-chat-popover button:hover { background: rgba(255,255,255,0.08); }
+  .kala-chat-popover button.danger { color: #f87171; }
+  .kala-section-label { font-size: 11px; color: #9ca3af; padding: 8px 8px 4px; letter-spacing: 0.02em; }
+</style>
+</head><body>${content}<script id="kala-chat-menu-script">
+(function() {
+  var META_KEY = "kala_chat_meta_v1";
+  var NOTEBOOKS_KEY = "kala_notebooks_v1";
+  var activePopover = null;
+
+  function loadMeta() {
+    try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function saveMeta(m) {
+    try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (_) {}
+  }
+  function closePopover() {
+    if (activePopover) { activePopover.remove(); activePopover = null; }
+  }
+  document.addEventListener("click", function(e) {
+    if (activePopover && !activePopover.contains(e.target) && !e.target.closest(".kala-chat-menu-btn")) {
+      closePopover();
+    }
+  });
+
+  function findChatList() {
+    var candidates = document.querySelectorAll("aside nav, aside ul, aside [class*='history'], aside [class*='recent'], [data-chat-list]");
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      var items = Array.from(el.children).filter(function(c) {
+        return c.tagName === "BUTTON" || c.tagName === "A" || c.tagName === "LI" || c.querySelector("button, a");
+      });
+      if (items.length >= 1) return el;
+    }
+    return null;
+  }
+
+  function enhanceRows() {
+    var container = findChatList();
+    if (!container) return;
+    var meta = loadMeta();
+    var rows = Array.from(container.children).filter(function(el) {
+      return !el.classList.contains("kala-section-label") && el.tagName !== "STYLE" && el.tagName !== "SCRIPT";
+    });
+
+    rows.forEach(function(row, idx) {
+      row.classList.add("kala-chat-row");
+      var chatId = row.dataset.chatId || row.getAttribute("data-id") || ("chat_" + idx);
+      row.dataset.chatId = chatId;
+      var info = meta[chatId] || {};
+
+      var titleEl = row.querySelector(".kala-chat-title") || row.querySelector("span, a, button");
+      if (titleEl && info.title) titleEl.textContent = info.title;
+      row.classList.toggle("is-unread", !!info.unread);
+
+      // Hide old inline × button if present so ⋮ stays clean
+      row.querySelectorAll("button").forEach(function(b) {
+        if (!b.classList.contains("kala-chat-menu-btn") && (b.textContent || "").trim() === "×") {
+          b.style.display = "none";
+        }
+      });
+
+      if (!row.querySelector(".kala-chat-menu-btn")) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "kala-chat-menu-btn";
+        btn.title = "Chat options";
+        btn.setAttribute("aria-label", "Chat options");
+        btn.innerHTML = "&#8942;";
+        btn.addEventListener("click", function(ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openPopover(btn, row, chatId, titleEl);
+        });
+        row.appendChild(btn);
+      }
+    });
+
+    // Sort pinned chats to top with a Pinned label
+    var pinned = rows.filter(function(r) { return !!(loadMeta()[r.dataset.chatId] || {}).pinned; });
+    var unpinned = rows.filter(function(r) { return !(loadMeta()[r.dataset.chatId] || {}).pinned; });
+    container.querySelectorAll(".kala-section-label").forEach(function(l) { l.remove(); });
+    if (pinned.length) {
+      var pLbl = document.createElement("div");
+      pLbl.className = "kala-section-label";
+      pLbl.textContent = "Pinned";
+      container.prepend(pLbl);
+      pinned.slice().reverse().forEach(function(r) { pLbl.after(r); });
+    }
+    unpinned.forEach(function(r) { container.appendChild(r); });
+  }
+
+  function openPopover(anchor, row, chatId, titleEl) {
+    closePopover();
+    var rect = anchor.getBoundingClientRect();
+    var meta = loadMeta();
+    var info = meta[chatId] || {};
+    var pop = document.createElement("div");
+    pop.className = "kala-chat-popover";
+    pop.style.top = Math.min(window.innerHeight - 240, rect.bottom + 4) + "px";
+    pop.style.left = Math.min(window.innerWidth - 205, Math.max(8, rect.left)) + "px";
+
+    function addAction(label, cls, fn) {
+      var b = document.createElement("button");
+      b.type = "button";
+      if (cls) b.className = cls;
+      b.textContent = label;
+      b.addEventListener("click", function() { closePopover(); fn(); });
+      pop.appendChild(b);
+    }
+
+    addAction("Share conversation", "", function() {
+      var shareUrl = location.origin + location.pathname + "?chat=" + encodeURIComponent(chatId);
+      if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(function(){});
+      alert("Share link copied:\n" + shareUrl);
+    });
+
+    addAction(info.pinned ? "Unpin" : "Pin", "", function() {
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { pinned: !info.pinned });
+      saveMeta(meta);
+      enhanceRows();
+    });
+
+    addAction("Rename", "", function() {
+      var current = (titleEl && titleEl.textContent) || "Chat";
+      var next = prompt("Rename conversation:", current.trim());
+      if (!next || !next.trim()) return;
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { title: next.trim() });
+      saveMeta(meta);
+      enhanceRows();
+    });
+
+    addAction(info.unread ? "Mark as read" : "Mark as unread", "", function() {
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { unread: !info.unread });
+      saveMeta(meta);
+      enhanceRows();
+    });
+
+    addAction("Add to notebook", "", function() {
+      var nb = prompt("Notebook name:", info.notebook || "General");
+      if (!nb || !nb.trim()) return;
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { notebook: nb.trim() });
+      saveMeta(meta);
+      try {
+        var list = JSON.parse(localStorage.getItem(NOTEBOOKS_KEY) || "[]");
+        if (list.indexOf(nb.trim()) === -1) { list.push(nb.trim()); localStorage.setItem(NOTEBOOKS_KEY, JSON.stringify(list)); }
+      } catch (_) {}
+      alert('Saved to notebook "' + nb.trim() + '".');
+    });
+
+    addAction("Delete", "danger", function() {
+      if (!confirm("Delete this conversation?")) return;
+      meta = loadMeta();
+      delete meta[chatId];
+      saveMeta(meta);
+      row.remove();
+    });
+
+    document.body.appendChild(pop);
+    activePopover = pop;
+  }
+
+  var obs = new MutationObserver(function() { enhanceRows(); });
+  document.addEventListener("DOMContentLoaded", function() {
+    enhanceRows();
+    obs.observe(document.body, { childList: true, subtree: true });
+  });
+  setTimeout(enhanceRows, 400);
+})();
+</script>
+</body></html>`;
     if (language === "svg") {
       const sourceUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
       return shell(`<img alt="SVG artifact preview" style="display:block;max-width:100%;max-height:calc(100vh - 48px);margin:auto" src="${escapeHtml(sourceUrl)}">`);
@@ -1782,6 +2000,176 @@ if (typeof _origOpenKalaSettings === "function") {
 })();
 </script>
 <!-- KALA_DRAWER_HELPER_END -->
+<script id="kala-chat-menu-script">
+(function() {
+  var META_KEY = "kala_chat_meta_v1";
+  var NOTEBOOKS_KEY = "kala_notebooks_v1";
+  var activePopover = null;
+
+  function loadMeta() {
+    try { return JSON.parse(localStorage.getItem(META_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function saveMeta(m) {
+    try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (_) {}
+  }
+  function closePopover() {
+    if (activePopover) { activePopover.remove(); activePopover = null; }
+  }
+  document.addEventListener("click", function(e) {
+    if (activePopover && !activePopover.contains(e.target) && !e.target.closest(".kala-chat-menu-btn")) {
+      closePopover();
+    }
+  });
+
+  function findChatList() {
+    var candidates = document.querySelectorAll("aside nav, aside ul, aside [class*='history'], aside [class*='recent'], [data-chat-list]");
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      var items = Array.from(el.children).filter(function(c) {
+        return c.tagName === "BUTTON" || c.tagName === "A" || c.tagName === "LI" || c.querySelector("button, a");
+      });
+      if (items.length >= 1) return el;
+    }
+    return null;
+  }
+
+  function enhanceRows() {
+    var container = findChatList();
+    if (!container) return;
+    var meta = loadMeta();
+    var rows = Array.from(container.children).filter(function(el) {
+      return !el.classList.contains("kala-section-label") && el.tagName !== "STYLE" && el.tagName !== "SCRIPT";
+    });
+
+    rows.forEach(function(row, idx) {
+      row.classList.add("kala-chat-row");
+      var chatId = row.dataset.chatId || row.getAttribute("data-id") || ("chat_" + idx);
+      row.dataset.chatId = chatId;
+      var info = meta[chatId] || {};
+
+      var titleEl = row.querySelector(".kala-chat-title") || row.querySelector("span, a, button");
+      if (titleEl && info.title) titleEl.textContent = info.title;
+      row.classList.toggle("is-unread", !!info.unread);
+
+      // Hide old inline × button if present so ⋮ stays clean
+      row.querySelectorAll("button").forEach(function(b) {
+        if (!b.classList.contains("kala-chat-menu-btn") && (b.textContent || "").trim() === "×") {
+          b.style.display = "none";
+        }
+      });
+
+      if (!row.querySelector(".kala-chat-menu-btn")) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "kala-chat-menu-btn";
+        btn.title = "Chat options";
+        btn.setAttribute("aria-label", "Chat options");
+        btn.innerHTML = "&#8942;";
+        btn.addEventListener("click", function(ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openPopover(btn, row, chatId, titleEl);
+        });
+        row.appendChild(btn);
+      }
+    });
+
+    // Sort pinned chats to top with a Pinned label
+    var pinned = rows.filter(function(r) { return !!(loadMeta()[r.dataset.chatId] || {}).pinned; });
+    var unpinned = rows.filter(function(r) { return !(loadMeta()[r.dataset.chatId] || {}).pinned; });
+    container.querySelectorAll(".kala-section-label").forEach(function(l) { l.remove(); });
+    if (pinned.length) {
+      var pLbl = document.createElement("div");
+      pLbl.className = "kala-section-label";
+      pLbl.textContent = "Pinned";
+      container.prepend(pLbl);
+      pinned.slice().reverse().forEach(function(r) { pLbl.after(r); });
+    }
+    unpinned.forEach(function(r) { container.appendChild(r); });
+  }
+
+  function openPopover(anchor, row, chatId, titleEl) {
+    closePopover();
+    var rect = anchor.getBoundingClientRect();
+    var meta = loadMeta();
+    var info = meta[chatId] || {};
+    var pop = document.createElement("div");
+    pop.className = "kala-chat-popover";
+    pop.style.top = Math.min(window.innerHeight - 240, rect.bottom + 4) + "px";
+    pop.style.left = Math.min(window.innerWidth - 205, Math.max(8, rect.left)) + "px";
+
+    function addAction(label, cls, fn) {
+      var b = document.createElement("button");
+      b.type = "button";
+      if (cls) b.className = cls;
+      b.textContent = label;
+      b.addEventListener("click", function() { closePopover(); fn(); });
+      pop.appendChild(b);
+    }
+
+    addAction("Share conversation", "", function() {
+      var shareUrl = location.origin + location.pathname + "?chat=" + encodeURIComponent(chatId);
+      if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(function(){});
+      alert("Share link copied:\n" + shareUrl);
+    });
+
+    addAction(info.pinned ? "Unpin" : "Pin", "", function() {
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { pinned: !info.pinned });
+      saveMeta(meta);
+      enhanceRows();
+    });
+
+    addAction("Rename", "", function() {
+      var current = (titleEl && titleEl.textContent) || "Chat";
+      var next = prompt("Rename conversation:", current.trim());
+      if (!next || !next.trim()) return;
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { title: next.trim() });
+      saveMeta(meta);
+      enhanceRows();
+    });
+
+    addAction(info.unread ? "Mark as read" : "Mark as unread", "", function() {
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { unread: !info.unread });
+      saveMeta(meta);
+      enhanceRows();
+    });
+
+    addAction("Add to notebook", "", function() {
+      var nb = prompt("Notebook name:", info.notebook || "General");
+      if (!nb || !nb.trim()) return;
+      meta = loadMeta();
+      meta[chatId] = Object.assign({}, meta[chatId], { notebook: nb.trim() });
+      saveMeta(meta);
+      try {
+        var list = JSON.parse(localStorage.getItem(NOTEBOOKS_KEY) || "[]");
+        if (list.indexOf(nb.trim()) === -1) { list.push(nb.trim()); localStorage.setItem(NOTEBOOKS_KEY, JSON.stringify(list)); }
+      } catch (_) {}
+      alert('Saved to notebook "' + nb.trim() + '".');
+    });
+
+    addAction("Delete", "danger", function() {
+      if (!confirm("Delete this conversation?")) return;
+      meta = loadMeta();
+      delete meta[chatId];
+      saveMeta(meta);
+      row.remove();
+    });
+
+    document.body.appendChild(pop);
+    activePopover = pop;
+  }
+
+  var obs = new MutationObserver(function() { enhanceRows(); });
+  document.addEventListener("DOMContentLoaded", function() {
+    enhanceRows();
+    obs.observe(document.body, { childList: true, subtree: true });
+  });
+  setTimeout(enhanceRows, 400);
+})();
+</script>
 </body>
 </html>
 
