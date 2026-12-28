@@ -3,6 +3,15 @@
   "package": "app.kala.ai",
   "releases": [
     {
+      "version": "v2.0.2",
+      "file": "kala-v2.0.2.apk",
+      "url": "https://github.com/ravichandrasr091-ux/kala/releases/download/v2.0.2/kala-v2.0.2.apk",
+      "notes": "Kala standalone Android build",
+      "sizeMB": 3.93,
+      "sha256": "7c142d6d04254b22a8e3afb3348824dfbf7b28a8a4d3211a02fd3dd40193bc13",
+      "releasedAt": "2026-12-28T12:51:52.389Z"
+    },
+    {
       "version": "v2.0.0",
       "file": "kala-v2.0.0.apk",
       "url": "https://github.com/ravichandrasr091-ux/kala/releases/download/v2.0.0/kala-v2.0.0.apk",
