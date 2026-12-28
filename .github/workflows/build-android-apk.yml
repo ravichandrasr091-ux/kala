@@ -192,7 +192,31 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+          git fetch origin main --depth=1
+          git checkout -B main origin/main
+          node -e '
+            const fs = require("fs");
+            const p = "releases/manifest.json";
+            const doc = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : { app: "Kala", package: "app.kala.ai", releases: [] };
+            const entry = {
+              version: process.env.TAG,
+              file: process.env.APK_FILE,
+              url: `https://github.com/${process.env.REPO_SLUG}/releases/download/${process.env.TAG}/${process.env.APK_FILE}`,
+              notes: process.env.NOTES,
+              sizeMB: Number(process.env.SIZE_MB),
+              sha256: process.env.SHA,
+              releasedAt: new Date().toISOString()
+            };
+            doc.releases = [entry, ...(doc.releases || []).filter(r => r.version !== process.env.TAG)];
+            fs.writeFileSync(p, JSON.stringify(doc, null, 2) + "\n");
+          '
           git add releases/manifest.json
-          git commit -m "Publish Kala APK ${TAG} manifest" || true
-          git pull --rebase origin main || true
-          git push origin main
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Kala APK ${TAG} manifest"
+          fi
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then
+              break
+            fi
+            git pull --rebase origin main
+          done
