@@ -1855,6 +1855,33 @@ async function kalaSupabaseEmailAuth(mode) {
   }
 }
 </script>
+<script>
+(function bindKalaSupabaseAuth() {
+  if (window.__kalaSupaBound) return;
+  window.__kalaSupaBound = true;
+
+  function currentAuthMode() {
+    const title = (document.getElementById("kalaAuthTitle")?.textContent || "").toLowerCase();
+    if (title.includes("reset")) return "reset";
+    if (title.includes("create") || title.includes("sign up")) return "signup";
+    return "login";
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    const modal = document.getElementById("kalaAuthModal") || btn.closest("[id*='Auth']");
+    if (!modal) return;
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt.includes("send otp") || txt.includes("sign up") || txt === "log in" || txt.includes("reset password")) {
+      if (!window.kalaSupabase) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      kalaSupabaseEmailAuth(currentAuthMode());
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
 
