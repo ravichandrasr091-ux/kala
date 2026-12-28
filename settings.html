@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kala Settings</title>
+  <link rel="stylesheet" href="kala-shell.css" />
+</head>
+<body>
+  <div class="kala-page">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h1 style="margin:0;font-size:24px;">Kala Settings</h1>
+        <div style="font-size:13px;opacity:.7;">Usage limits, personal intelligence, theme, tasks, and backups</div>
+      </div>
+      <a class="kala-btn" href="index.html" style="text-decoration:none;">← Back to Kala</a>
+    </div>
+
+    <div class="kala-grid" id="usage">
+      <div class="kala-card">
+        <strong>Daily Usage Quota</strong>
+        <div style="font-size:12px;opacity:.75;margin-top:4px;">Client-tracked requests + provider fallback status</div>
+        <div class="kala-bar"><i id="kalaQuotaBar" style="width:8%;"></i></div>
+        <div id="kalaQuotaText" style="font-size:12px;margin-top:8px;">Loading...</div>
+      </div>
+      <div class="kala-card">
+        <strong>Theme</strong>
+        <div style="margin-top:10px;display:flex;gap:8px;">
+          <button class="kala-btn" onclick="kalaSetTheme('system');location.reload()">System</button>
+          <button class="kala-btn" onclick="kalaSetTheme('light');location.reload()">Light</button>
+          <button class="kala-btn" onclick="kalaSetTheme('dark');location.reload()">Dark</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kala-grid" id="personal">
+      <div class="kala-card" style="grid-column:1/-1;">
+        <strong>Personal Intelligence & Custom Instructions</strong>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;">
+          <input type="checkbox" id="memToggle" checked /> Enable local chat memory & thread snapshots
+        </label>
+        <textarea id="customInstr" class="kala-textarea" rows="4" style="margin-top:10px;" placeholder="How should Kala respond to you?"></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px;">
+          <button class="kala-btn primary" id="savePersonalBtn">Save preferences</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kala-grid" id="tasks">
+      <div class="kala-card">
+        <strong>Task Settings</strong>
+        <p style="font-size:12px;opacity:.75;">Configure default research depth and export behavior.</p>
+        <button class="kala-btn" onclick="window.print()">Export current view to PDF</button>
+      </div>
+      <div class="kala-card">
+        <strong>Data & Backup</strong>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="kala-btn" id="exportJsonBtn">Export JSON</button>
+          <button class="kala-btn" id="clearLocalBtn">Clear local threads</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="kala-shell.js"></script>
+  <script>
+    (function() {
+      var threads = [];
+      try { threads = JSON.parse(localStorage.getItem("kala_threads_v1") || "[]"); } catch(_) {}
+      var used = Math.min(1000, threads.length * 8);
+      document.getElementById("kalaQuotaBar").style.width = (used / 10) + "%";
+      document.getElementById("kalaQuotaText").textContent = used + " / 1000 local session units";
+      document.getElementById("customInstr").value = localStorage.getItem("kala_custom_instr_v1") || "";
+      document.getElementById("savePersonalBtn").onclick = function() {
+        localStorage.setItem("kala_custom_instr_v1", document.getElementById("customInstr").value);
+        localStorage.setItem("kala_mem_v1", document.getElementById("memToggle").checked ? "1" : "0");
+        alert("Saved.");
+      };
+      document.getElementById("exportJsonBtn").onclick = function() {
+        var b = new Blob([JSON.stringify(threads, null, 2)], { type:"application/json" });
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "kala-backup.json"; a.click();
+      };
+      document.getElementById("clearLocalBtn").onclick = function() {
+        if (!confirm("Delete all local Kala chat threads?")) return;
+        localStorage.removeItem("kala_threads_v1");
+        location.reload();
+      };
+    })();
+  </script>
+</body>
+</html>

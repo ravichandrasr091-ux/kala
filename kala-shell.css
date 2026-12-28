@@ -1,0 +1,53 @@
+:root {
+  --kala-bg: #0e0f12;
+  --kala-panel: #15171c;
+  --kala-card: #1b1e24;
+  --kala-border: rgba(255,255,255,.10);
+  --kala-text: #f3f4f6;
+  --kala-muted: #9ca3af;
+  --kala-accent: #8ab4f8;
+}
+body[data-kala-theme="light"] {
+  --kala-bg: #f8f9fa;
+  --kala-panel: #ffffff;
+  --kala-card: #f1f3f4;
+  --kala-border: rgba(0,0,0,.12);
+  --kala-text: #111827;
+  --kala-muted: #4b5563;
+  --kala-accent: #1a73e8;
+}
+.kala-shell-rail { display:flex; flex-direction:column; gap:2px; padding:8px; border-top:1px solid var(--kala-border); }
+.kala-shell-link {
+  display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px;
+  font-size:13px; color:var(--kala-text); text-decoration:none; background:transparent; border:0; cursor:pointer; text-align:left;
+}
+.kala-shell-link:hover, .kala-shell-link.active { background:rgba(138,180,248,.14); }
+.kala-shell-footer {
+  margin-top:auto; padding:10px; border-top:1px solid var(--kala-border);
+  display:flex; align-items:center; justify-content:space-between; gap:8px; position:relative;
+}
+.kala-account-pop {
+  position:absolute; left:10px; right:10px; bottom:58px; z-index:80;
+  background:var(--kala-panel); border:1px solid var(--kala-border); border-radius:14px;
+  padding:12px; box-shadow:0 16px 40px rgba(0,0,0,.45); display:none;
+}
+.kala-account-pop.open { display:block; }
+.kala-page { max-width:960px; margin:0 auto; padding:28px 20px 64px; color:var(--kala-text); font-family:system-ui,-apple-system,sans-serif; }
+.kala-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-top:16px; }
+.kala-card { background:var(--kala-card); border:1px solid var(--kala-border); border-radius:14px; padding:16px; }
+.kala-btn { padding:8px 14px; border-radius:10px; border:1px solid var(--kala-border); background:var(--kala-panel); color:var(--kala-text); cursor:pointer; font-size:13px; }
+.kala-btn.primary { background:var(--kala-accent); color:#0b111e; border-color:transparent; font-weight:600; }
+.kala-input, .kala-textarea, .kala-select {
+  width:100%; padding:9px 11px; border-radius:10px; border:1px solid var(--kala-border);
+  background:var(--kala-bg); color:var(--kala-text); font-size:13px; box-sizing:border-box;
+}
+.kala-bar { height:8px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; margin-top:8px; }
+.kala-bar > i { display:block; height:100%; background:var(--kala-accent); }
+@media (max-width: 768px) {
+  aside { max-height:100dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  header button, nav button { white-space:nowrap; flex-shrink:0; }
+}
+@media print {
+  aside, header, form, .kala-shell-rail, .kala-shell-footer, .kala-account-pop { display:none !important; }
+  body, main { background:#fff !important; color:#000 !important; }
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kala Workspace</title>
+  <link rel="stylesheet" href="kala-shell.css" />
+</head>
+<body>
+  <div class="kala-page">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <h1 id="wsTitle" style="margin:0;font-size:24px;">Workspace</h1>
+      <a class="kala-btn" href="index.html" style="text-decoration:none;">← Back to Kala</a>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+      <a class="kala-btn" href="?tab=library" style="text-decoration:none;">Library</a>
+      <a class="kala-btn" href="?tab=images" style="text-decoration:none;">Images</a>
+      <a class="kala-btn" href="?tab=scheduled" style="text-decoration:none;">Scheduled</a>
+      <a class="kala-btn" href="?tab=notebooks" style="text-decoration:none;">Notebooks</a>
+    </div>
+    <div id="wsBody" class="kala-grid"></div>
+  </div>
+  <script src="kala-shell.js"></script>
+  <script>
+    (function() {
+      var tab = new URLSearchParams(location.search).get("tab") || "notebooks";
+      document.getElementById("wsTitle").textContent = "Kala " + tab.charAt(0).toUpperCase() + tab.slice(1);
+      var key = "kala_ws_" + tab + "_v1";
+      var items = [];
+      try { items = JSON.parse(localStorage.getItem(key) || "[]"); } catch(_) {}
+      var body = document.getElementById("wsBody");
+      var card = document.createElement("div"); card.className = "kala-card"; card.style.gridColumn = "1/-1";
+      card.innerHTML = '<div style="display:flex;gap:8px;"><input id="wsInput" class="kala-input" placeholder="Add ' + tab + ' item..." /><button id="wsAdd" class="kala-btn primary">Add</button></div><ul id="wsList" style="margin-top:12px;padding-left:18px;"></ul>';
+      body.appendChild(card);
+      function render() {
+        var ul = document.getElementById("wsList");
+        ul.innerHTML = items.map(function(x, i){ return '<li style="margin:6px 0;">' + x + ' <button class="kala-btn" style="padding:2px 8px;margin-left:8px;" data-del="' + i + '">Delete</button></li>'; }).join("");
+        ul.querySelectorAll("[data-del]").forEach(function(btn){
+          btn.onclick = function(){ items.splice(Number(btn.dataset.del), 1); localStorage.setItem(key, JSON.stringify(items)); render(); };
+        });
+      }
+      render();
+      document.getElementById("wsAdd").onclick = function() {
+        var v = (document.getElementById("wsInput").value || "").trim();
+        if (!v) return;
+        items.unshift(v); localStorage.setItem(key, JSON.stringify(items)); document.getElementById("wsInput").value = ""; render();
+      };
+    })();
+  </script>
+</body>
+</html>
