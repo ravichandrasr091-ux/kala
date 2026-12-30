@@ -769,15 +769,26 @@
     if (!done) throw new Error("Vexen 1 chat stream ended before completion.");
     return { reply, model, stream: true };
   }
+  function detectRasterMimeFromBase64(b64) {
+    const clean = String(b64 || "").replace(/\s+/g, "");
+    if (clean.startsWith("iVBORw0KGgo")) return "image/png";
+    if (clean.startsWith("/9j/")) return "image/jpeg";
+    if (clean.startsWith("UklGR")) return "image/webp";
+    return null;
+  }
   function isPngDataUrl(value) {
-    return /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]*$/i.test(String(value || ""));
+    return /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(String(value || ""));
   }
   function normalizePngDataUrl(value) {
     const raw = String(value || "").trim();
-    const encoded = raw.startsWith("data:image/png;base64,") ? raw.slice(raw.indexOf(",") + 1) : raw;
-    const dataUrl = `data:image/png;base64,${encoded}`;
-    if (!isPngDataUrl(dataUrl)) throw new Error("Local image engine returned invalid PNG data.");
-    return dataUrl;
+    const match = raw.match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/i);
+    const mime = match ? match[1].toLowerCase().replace("image/jpg", "image/jpeg") : null;
+    const encoded = match ? match[2].replace(/\s+/g, "") : raw.replace(/\s+/g, "");
+    const resolvedMime = mime || detectRasterMimeFromBase64(encoded);
+    if (!resolvedMime || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
+      throw new Error("Image engine returned unsupported or invalid image data.");
+    }
+    return `data:${resolvedMime};base64,${encoded}`;
   }
   async function blobToPngDataUrl(blob) {
     if (blob.type && blob.type.toLowerCase() !== "image/png") {
