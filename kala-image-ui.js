@@ -79,13 +79,15 @@
     </figure>`;
   }
 
-  function errorCard({ prompt, reason, index }) {
+  function errorCard({ prompt, reason, index, code, endpoint }) {
     const stopped = reason === "Stopped";
+    const engineOffline = code === "image_engine_offline" || /local image engine/i.test(reason || "");
     return `<figure class="kala-image-card kala-image-card--error">
       <div class="kala-image-error">
-        <h3>${stopped ? "Stopped" : "Image couldn’t be generated"}</h3>
+        <h3>${stopped ? "Stopped" : engineOffline ? "Local image engine offline" : "Image couldn’t be generated"}</h3>
         <p class="kala-image-error-prompt">${escapeHtml(prompt || "Image request")}</p>
         <p class="kala-image-error-reason">${escapeHtml(stopped ? "Image generation was stopped." : reason || "The image service did not complete the request.")}</p>
+        ${endpoint ? `<p class="kala-image-error-reason">Engine endpoint: ${escapeHtml(endpoint)}</p>` : ""}
         <button type="button" class="kala-image-retry" onclick="regenerateMessage(${safeIndex(index)})">${stopped ? "Generate again" : "Retry"}</button>
       </div>
     </figure>`;

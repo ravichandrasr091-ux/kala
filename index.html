@@ -486,9 +486,58 @@
   }
   const MAX_IMAGE_ATTACHMENTS = 4;
   const MAX_TEXT_FILE_CHARS = 20000;
-  localStorage.removeItem("kala_settings_v6");
+  function isStoredRouterFailure(message) {
+    if (message?.role !== "assistant" || typeof message.content !== "string") return false;
+    return /^\s*>\s*(?:Local Vexen 1 router offline|Ollama is not reachable|Request failed\.|Failed to fetch|Image generation request failed)/i.test(message.content) ||
+      /^(?:Stopped\.?|No response\.?|No research response\.?)$/i.test(message.content.trim()) ||
+      (/^Generated image$/i.test(message.content.trim()) && !message.imageUrl);
+  }
+  function loadStoredChats() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("kala_chats_v6") || "[]");
+      if (!Array.isArray(saved)) {
+        console.warn("Saved Kala chat history is not an array.");
+        return [];
+      }
+      return saved.filter((chat) => {
+        const valid = chat && (typeof chat.id === "string" || typeof chat.id === "number") && Array.isArray(chat.messages);
+        if (!valid) console.warn("Skipped an invalid saved Kala conversation.");
+        return valid;
+      }).map((chat) => ({
+        ...chat,
+        id: String(chat.id),
+        messages: chat.messages.filter((message) =>
+          message && ["user", "assistant", "system"].includes(message.role) &&
+          (typeof message.content === "string" || message.imageUrl || message.imageError)
+        ).map((message) => {
+          if (isStoredRouterFailure(message)) {
+            const legacyText = message.content.replace(/^\s*>\s*/, "");
+            return {
+              ...message,
+              role: "system",
+              kind: "request-error",
+              content: /^(?:No response\.?|No research response\.?)$/i.test(legacyText)
+                ? "Vexen 1 returned an empty response."
+                : /^Generated image$/i.test(legacyText)
+                  ? "Image request did not return a real image."
+                  : legacyText,
+            };
+          }
+          if (message.role === "assistant" && message.imageUrl && /^(?:generated image|image generated)$/i.test(message.content || "")) {
+            return { ...message, content: "" };
+          }
+          return message;
+        }).filter((message) =>
+          !(message.role === "assistant" && (message.model === "system" || message.authStatus))
+        ),
+      }));
+    } catch (error) {
+      console.warn("Could not read saved Kala conversations.", error);
+      return [];
+    }
+  }
   let state = {
-    chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
+    chats: loadStoredChats(),
     activeId: null,
     attachments: [],
     imageEditMode: false,
@@ -500,11 +549,6 @@
     speakingButton: null,
     quota: { used: 0, limit: 1000 },
   };
-  for (const chat of state.chats) {
-    chat.messages = chat.messages.filter((message) =>
-      !(message.role === "assistant" && (message.model === "system" || message.authStatus))
-    );
-  }
   function migrateLegacyThreads() {
     let legacyThreads;
     try {
@@ -520,7 +564,10 @@
       if (!thread || typeof thread !== "object" || !Array.isArray(thread.messages)) continue;
       const id = String(thread.id || `legacy_${Date.now()}_${state.chats.length}`);
       const rawMessages = thread.messages.filter((message) =>
-        message && ["user", "assistant"].includes(message.role) && typeof message.content === "string"
+        message && ["user", "assistant"].includes(message.role) &&
+        typeof message.content === "string" && message.content.trim() &&
+        !isStoredRouterFailure(message) &&
+        !(message.role === "assistant" && message.imageUrl && /^(?:generated image|image generated)$/i.test(message.content))
       );
       const messages = [];
       for (let index = 0; index < rawMessages.length; index += 1) {
@@ -649,7 +696,103 @@
       console.warn("Could not refresh Kala quota.");
     }
   }
-  function toWorkerMessages(chat) {
+  async function readChatResponse(response, onToken) {
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    const readJson = async () => {
+      const body = await response.text();
+      if (!body.trim()) return {};
+      try {
+        return JSON.parse(body);
+      } catch {
+        throw new Error(`Vexen 1 returned invalid JSON (HTTP ${response.status}).`);
+      }
+    };
+    if (!contentType.includes("application/x-ndjson")) {
+      const data = await readJson();
+      if (!response.ok) {
+        throw new Error(typeof data?.detail === "string" && data.detail.trim()
+          ? data.detail.trim()
+          : `Chat request failed (HTTP ${response.status}).`);
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Vexen 1 returned an invalid chat response.");
+      }
+      return data;
+    }
+    if (!response.ok) {
+      const data = await readJson();
+      throw new Error(typeof data?.detail === "string" && data.detail.trim()
+        ? data.detail.trim()
+        : `Chat request failed (HTTP ${response.status}).`);
+    }
+    if (!response.body) throw new Error("Vexen 1 returned an empty chat stream.");
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let reply = "";
+    let model = "";
+    let done = false;
+    const readLine = (line) => {
+      if (!line.trim()) return;
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        throw new Error("Vexen 1 returned invalid stream data.");
+      }
+      if (!record || typeof record !== "object" || Array.isArray(record)) {
+        throw new Error("Vexen 1 returned invalid stream data.");
+      }
+      if (typeof record.error === "string" && record.error) throw new Error(record.error);
+      if (typeof record.token === "string") {
+        reply += record.token;
+        onToken(record.token);
+      }
+      if (typeof record.model === "string") model = record.model;
+      if (record.done === true) done = true;
+    };
+    while (!done) {
+      const { value, done: streamEnded } = await reader.read();
+      if (streamEnded) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newline = buffer.indexOf("\n");
+      while (newline >= 0) {
+        readLine(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        if (done) break;
+        newline = buffer.indexOf("\n");
+      }
+    }
+    buffer += decoder.decode();
+    if (!done && buffer.trim()) readLine(buffer);
+    if (!done) throw new Error("Vexen 1 chat stream ended before completion.");
+    return { reply, model, stream: true };
+  }
+  function isPngDataUrl(value) {
+    return /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]*$/i.test(String(value || ""));
+  }
+  function normalizePngDataUrl(value) {
+    const raw = String(value || "").trim();
+    const encoded = raw.startsWith("data:image/png;base64,") ? raw.slice(raw.indexOf(",") + 1) : raw;
+    const dataUrl = `data:image/png;base64,${encoded}`;
+    if (!isPngDataUrl(dataUrl)) throw new Error("Local image engine returned invalid PNG data.");
+    return dataUrl;
+  }
+  async function blobToPngDataUrl(blob) {
+    if (blob.type && blob.type.toLowerCase() !== "image/png") {
+      throw new Error("Local image engine did not return a PNG image.");
+    }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read the PNG returned by the image engine."));
+      reader.readAsDataURL(blob);
+    });
+    if (!isPngDataUrl(dataUrl)) throw new Error("Local image engine returned invalid PNG data.");
+    return dataUrl;
+  }
+  function toRouterMessages(chat) {
     const imagesByMessage = new Map();
     let remainingImages = MAX_IMAGE_ATTACHMENTS;
     for (let index = chat.messages.length - 1; index >= 0 && remainingImages > 0; index -= 1) {
@@ -659,23 +802,20 @@
       imagesByMessage.set(index, images);
       remainingImages -= images.length;
     }
-    return chat.messages.map((message, index) => {
-      const text = message.rawPrompt || message.content || "";
-      const images = imagesByMessage.get(index) || [];
-      if (message.role !== "user" || !images.length) {
-        return { role: message.role, content: text };
-      }
-      return {
-        role: message.role,
-        content: [
-          ...(text ? [{ type: "text", text }] : []),
-          ...images.map((image) => ({
-            type: "image_url",
-            image_url: { url: image.startsWith("data:") ? image : `data:image/png;base64,${image}` },
-          })),
-        ],
-      };
-    });
+    return chat.messages.map((message, index) => ({ message, index }))
+      .filter(({ message }) =>
+        ["user", "assistant"].includes(message.role) &&
+        typeof (message.rawPrompt || message.content) === "string" &&
+        (Boolean((message.rawPrompt || message.content).trim()) ||
+          (message.role === "user" && message.images?.length > 0))
+      )
+      .map(({ message, index }) => {
+        const text = message.rawPrompt || message.content || "";
+        const images = (imagesByMessage.get(index) || []).map((image) =>
+          image.startsWith("data:") ? image.slice(image.indexOf(",") + 1) : image
+        );
+        return { role: message.role, content: text, ...(images.length ? { images } : {}) };
+      });
   }
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -709,7 +849,16 @@
     if (Array.isArray(message.sources)) {
       return renderResearchAnswer(message.content, message.sources);
     }
-    return marked.parse(message.content || "");
+    const answer = marked.parse(message.content || "");
+    return message.error
+      ? `${answer}<p class="mt-2 text-xs text-amber-300" role="status">${escapeHtml(message.error)}</p>`
+      : answer;
+  }
+  function renderSystemStatus(message, index) {
+    if (message.imageError) {
+      return `<div class="w-full max-w-[520px]">${window.KalaImageUI.errorCard({ ...message.imageError, index })}</div>`;
+    }
+    return `<div class="kala-router-notice" role="status"><strong>Vexen 1 status</strong><p>${escapeHtml(message.content || "Request stopped.")}</p></div>`;
   }
   function renderProcessingTrace(label) {
     if (!label) return "";
@@ -718,19 +867,27 @@
   }
   function imageFailureReason(error) {
     const detail = error instanceof Error ? error.message : String(error || "");
+    if (error?.code === "image_engine_offline") return detail || "Local image engine is offline.";
     if (/failed to fetch|networkerror|load failed/i.test(detail)) {
-      return "Image service is offline. Check the Vexen 1 router or update its URL in Settings.";
+      return "Local Vexen 1 router offline — start cloudflared or update URL in Settings.";
     }
     if (/HTTP 503\b/i.test(detail)) {
-      return "Image service is temporarily unavailable (HTTP 503). Try again shortly.";
+      return "Local image engine is offline or temporarily unavailable (HTTP 503).";
     }
     if (/HTTP 501\b/i.test(detail)) {
-      return "Image generation is not enabled on this router. Enable its image endpoint or update the router URL in Settings.";
+      return "Image generation is not enabled on this Vexen 1 router.";
     }
     if (/traceback|stack trace|^\s*at\s.+\(.+:\d+:\d+\)/im.test(detail)) {
       return "The image service returned an unexpected error. Try again.";
     }
     return detail.replace(/[\r\n\t]+/g, " ").trim().slice(0, 320) || "The image service did not complete the request.";
+  }
+  function cleanRouterError(detail) {
+    const text = String(detail || "").trim();
+    if (/traceback|stack trace|^\s*at\s.+\(.+:\d+:\d+\)/im.test(text)) {
+      return "Vexen 1 returned an unexpected error. Check the local router logs.";
+    }
+    return text.replace(/[\r\n\t]+/g, " ").slice(0, 320) || "The request did not complete.";
   }
   function isImageGenerationPrompt(prompt) {
     const action = /\b(?:generate|create|make|draw|paint|illustrate|render|design)\b/i.test(prompt);
@@ -1152,6 +1309,12 @@
       ? [...chat.messages].reverse().find((message) => message.role === "user")
       : null;
     const imageEditMode = state.imageEditMode || Boolean(regenerate && priorUserMessage?.imageEdit);
+    if (imageEditMode && !rawText) {
+      state.attachmentError = "Describe how you would like to edit the attached image.";
+      renderAttachments();
+      promptInput.focus();
+      return;
+    }
 
     const parts = [rawText];
     const images = [];
@@ -1170,7 +1333,7 @@
     if (!regenerate) {
       chat.messages.push({
         role: "user",
-        content: rawText || "[Attached files]",
+        content: rawText,
         rawPrompt: parts.join("").trim(),
         images,
         files: state.attachments.map(({ kind, name }) => ({ kind, name })),
@@ -1201,14 +1364,23 @@
       : null;
     if (processingIndicator) row.appendChild(processingIndicator);
     else if (!imageRequest) row.insertAdjacentHTML("beforeend", '<div class="thinking-indicator"><span class="thinking-orb" aria-hidden="true"></span><span>Thinking…</span></div>');
+    let streamPreview = null;
+    if (!imageRequest) {
+      streamPreview = document.createElement("div");
+      streamPreview.className = "prose-ai min-w-0 flex-1 whitespace-pre-wrap";
+      streamPreview.setAttribute("aria-live", "polite");
+      row.appendChild(streamPreview);
+    }
     chatContainer.appendChild(row);
     if (imageRequest) stopImageStatus = window.KalaImageUI.startStatusCycle(row.querySelector("[data-kala-image-loading]"));
     chatScroll.scrollTop = chatScroll.scrollHeight;
 
     const t0 = performance.now();
     let processingLabel = "Completed";
+    let reply = "";
+    let researchSources = [];
     try {
-      let reply = "", researchSources = [], imageUrl = "", imageFilename = "";
+      let imageUrl = "", imageFilename = "", imageEngine = "";
       if (imageRequest) {
         const filename = `kala-image-${Date.now()}.png`;
         const response = await fetch(`${imageApiBase}/v1/images/generate`, {
@@ -1224,83 +1396,149 @@
             ...(imageEditMode && images[0] ? { reference_image: images[0] } : {}),
           }),
         });
-        const data = await response.json().catch(() => ({}));
+        const contentType = (response.headers.get("content-type") || "").toLowerCase();
         if (!response.ok) {
-          const detail = response.status === 501
-            ? "Image generation is unavailable on the Vexen 1 router. Update the router URL in Settings or enable its image endpoint."
-            : typeof data.detail === "string" && data.detail.trim()
+          const body = await response.text();
+          let data = {};
+          if (body.trim()) {
+            try {
+              const parsed = JSON.parse(body);
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed;
+            } catch {
+              data = {};
+            }
+          }
+          const detail = typeof data.detail === "string" && data.detail.trim()
             ? data.detail.trim()
-            : typeof data.error === "string" && data.error.trim()
-              ? data.error.trim()
-              : "Image generation request failed.";
-          throw new Error(`${detail} (HTTP ${response.status})`);
+            : response.status === 501
+              ? "Image generation is not enabled on this Vexen 1 router."
+              : `Image generation request failed (HTTP ${response.status}).`;
+          const error = new Error(detail);
+          error.code = data.error;
+          error.endpoint = data.endpoint;
+          throw error;
         }
-        if (typeof data.base64 !== "string" || !/^[a-z0-9+/=_-]+$/i.test(data.base64)) {
-          throw new Error("Image service returned an invalid PNG payload.");
+        if (contentType.startsWith("image/png")) {
+          imageUrl = await blobToPngDataUrl(await response.blob());
+          imageFilename = response.headers.get("X-Kala-Filename") || filename;
+          imageEngine = response.headers.get("X-Kala-Engine") || "";
+        } else {
+          const body = await response.text();
+          let data;
+          try {
+            data = JSON.parse(body);
+          } catch {
+            throw new Error("Image engine returned neither a PNG nor valid JSON.");
+          }
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            throw new Error("Image engine returned invalid JSON.");
+          }
+          if (typeof data.detail === "string" && data.detail.trim()) {
+            const error = new Error(data.detail.trim());
+            error.code = data.error;
+            error.endpoint = data.endpoint;
+            throw error;
+          }
+          const encodedImage = data.base64 || data.image_data_uri || data.image_url;
+          imageUrl = normalizePngDataUrl(encodedImage);
+          imageFilename = typeof data.filename === "string" && data.filename.trim()
+            ? data.filename.trim().split(/[\\/]/).pop()
+            : filename;
         }
-        imageUrl = `data:image/png;base64,${data.base64}`;
-        if (!safeImageSource(imageUrl)) throw new Error("Image service returned an unusable PNG payload.");
-        imageFilename = typeof data.filename === "string" && data.filename.trim()
-          ? data.filename.trim().split(/[\\/]/).pop()
-          : filename;
-        reply = "Generated image";
       } else {
         const response = await fetch(`${imageApiBase}/v1/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
-          body: JSON.stringify({ model: "kala:latest", messages: toWorkerMessages(chat) }),
+          body: JSON.stringify({ model: "kala:latest", messages: toRouterMessages(chat), stream: true }),
         });
-        const data = await response.json().catch(() => ({}));
+        const data = await readChatResponse(response, (token) => {
+          reply += token;
+          streamPreview.textContent = reply;
+          chatScroll.scrollTop = chatScroll.scrollHeight;
+        });
+        if (controller.signal.aborted) {
+          const aborted = new Error("Request stopped.");
+          aborted.name = "AbortError";
+          throw aborted;
+        }
         updateQuota(data);
-        if (!response.ok) {
-          const detail = typeof data.detail === "string" && data.detail.trim()
-            ? data.detail.trim()
-            : "Request failed.";
-          const code = typeof data.code === "string" && data.code.trim()
-            ? `; ${data.code.trim()}`
-            : "";
-          throw new Error(`${detail} (HTTP ${response.status}${code})`);
-        }
-
         if (data.image_url || data.image_data_uri) {
-          imageUrl = data.image_data_uri || data.image_url;
-          if (typeof imageUrl !== "string" || !safeImageSource(imageUrl)) {
-            throw new Error("Image generation returned no usable image.");
-          }
-          reply = "Generated image";
+          throw new Error("Chat endpoint returned an image payload; use the local image-generation endpoint.");
         } else if (typeof data.reply === "string") {
-          reply = data.reply || "No response.";
+          reply = data.reply;
         } else if (Array.isArray(data.sources) || typeof data.answer === "string") {
-          reply = data.answer || "No research response.";
+          reply = typeof data.answer === "string" ? data.answer : reply;
           researchSources = Array.isArray(data.sources) ? data.sources : [];
-        } else {
-          reply = data.choices?.[0]?.message?.content || "No response.";
+        } else if (!reply && data.choices?.[0]?.message?.content) {
+          reply = data.choices[0].message.content;
         }
+        if (streamPreview) streamPreview.textContent = "";
       }
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
-      chat.messages.push({
-        role: "assistant",
-        content: reply,
-        model: "kala:latest",
-        elapsed,
-        sources: researchSources,
-        imageUrl,
-        imageFilename,
-        imagePrompt: imageUrl ? rawText : "",
-        processingTrace: imageRequest ? "" : processingLabel,
-      });
+      if (imageRequest) {
+        chat.messages.push({
+          role: "assistant",
+          content: "",
+          model: "kala:latest",
+          elapsed,
+          imageUrl,
+          imageFilename,
+          imageEngine,
+          imagePrompt: rawText,
+        });
+      } else if (reply.trim()) {
+        chat.messages.push({
+          role: "assistant",
+          content: reply,
+          model: "kala:latest",
+          elapsed,
+          sources: researchSources,
+          processingTrace: processingLabel,
+        });
+      } else {
+        chat.messages.push({
+          role: "system",
+          kind: "empty-response",
+          content: "Vexen 1 returned an empty response.",
+        });
+      }
     } catch (e) {
       const wasAborted = controller.signal.aborted || (e instanceof Error && e.name === "AbortError");
       processingLabel = wasAborted ? "Stopped" : "Request failed";
       const rawDetail = e instanceof Error ? e.message : String(e);
       const detail = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(rawDetail)
         ? "Local Vexen 1 router offline — start cloudflared or update URL in Settings."
-        : rawDetail;
+        : cleanRouterError(rawDetail);
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
-      chat.messages.push(imageRequest
-        ? { role: "assistant", content: "", model: "kala:latest", elapsed, imageError: { prompt: rawText, reason: wasAborted ? "Stopped" : imageFailureReason(rawDetail) } }
-        : { role: "assistant", content: wasAborted ? "Stopped." : `> ${detail}`, model: "kala:latest", elapsed, processingTrace: processingLabel });
+      if (imageRequest) {
+        chat.messages.push({
+          role: "system",
+          kind: wasAborted ? "request-stopped" : "image-error",
+          content: wasAborted ? "Image generation was stopped." : detail,
+          imageError: {
+            prompt: rawText,
+            reason: wasAborted ? "Stopped" : imageFailureReason(e),
+            code: e?.code,
+            endpoint: e?.endpoint,
+          },
+        });
+      } else if (reply.trim()) {
+        chat.messages.push({
+          role: "assistant",
+          content: reply,
+          model: "kala:latest",
+          elapsed,
+          processingTrace: processingLabel,
+          error: wasAborted ? "Stopped; partial output retained." : `Response interrupted: ${detail}`,
+        });
+      } else {
+        chat.messages.push({
+          role: "system",
+          kind: wasAborted ? "request-stopped" : "request-error",
+          content: wasAborted ? "Stopped." : detail,
+        });
+      }
     } finally {
       if (stopImageStatus) stopImageStatus();
       if (processingIndicator) processingIndicator.stop(processingLabel);
@@ -1385,7 +1623,7 @@
             ? rawPrompt.slice(message.content.length)
             : "";
       const nextRawPrompt = `${nextText}${attachedContext}`;
-      message.content = nextText || "[Attached files]";
+      message.content = nextText;
       message.rawPrompt = nextRawPrompt;
       if (index === 0 && chat.title !== "New chat") {
         chat.title = (nextText || "Session").slice(0, 34);
@@ -1420,10 +1658,11 @@
       </section>`;
       return;
     }
-    chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
-      ? renderUserMessage(m, index)
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${renderAssistantContent(m, index)}</div>${renderProcessingTrace(m.processingTrace)}${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
-    ).join("");
+    chatContainer.innerHTML = chat.messages.map((m, index) => {
+      if (m.role === "user") return renderUserMessage(m, index);
+      if (m.role === "system") return renderSystemStatus(m, index);
+      return `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${renderAssistantContent(m, index)}</div>${renderProcessingTrace(m.processingTrace)}${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`;
+    }).join("");
     addCodeActions();
     chatScroll.scrollTop = chatScroll.scrollHeight;
   }
@@ -1446,10 +1685,11 @@
     copyChatText: function(id) {
       var chat = state.chats.find(function(c) { return String(c.id) === String(id); });
       if (!chat) return "";
-      return [chat.title || "Kala conversation", ...chat.messages.map(function(message) {
+      return [chat.title || "Kala conversation", ...chat.messages.filter(function(message) {
+        return ["user", "assistant"].includes(message.role) && typeof message.content === "string" && message.content.trim();
+      }).map(function(message) {
         var role = message.role === "user" ? "You" : "Kala";
-        var content = message.content || (message.imageUrl ? "[Generated image]" : "");
-        return role + ": " + content;
+        return role + ": " + message.content;
       })].join("\n\n");
     },
     getActiveChatSnapshot: function() {
@@ -1458,11 +1698,11 @@
       return {
         id: String(chat.id),
         title: chat.title || "Untitled chat",
-        messages: chat.messages.map(function(message) {
-          return {
-            role: message.role,
-            content: message.content || (message.imageUrl ? "[Generated image]" : "")
-          };
+        messages: chat.messages.filter(function(message) {
+          return ["user", "assistant"].includes(message.role) &&
+            typeof message.content === "string" && message.content.trim();
+        }).map(function(message) {
+          return { role: message.role, content: message.content };
         })
       };
     },
@@ -1639,12 +1879,17 @@ async function loadKalaHealth() {
   var el = document.getElementById("ksHealthVal");
   try {
     var r = await fetch(imageApiBase + "/health");
-    var d = await r.json().catch(() => ({}));
-    el.textContent = r.ok && d.status === "ok"
-      ? "Online (Vexen 1)"
-      : `Router returned HTTP ${r.status}`;
-  } catch (e) {
-    el.textContent = "Local Vexen 1 router offline — start cloudflared or update URL in Settings.";
+    if (!r.ok) throw new Error(`Router returned HTTP ${r.status}.`);
+    const d = await r.json();
+    el.textContent = d.ollama_reachable
+      ? d.image_engine_reachable
+        ? "Chat and local image engine online"
+        : "Chat online · local image engine offline"
+      : "Ollama offline — chat is unavailable";
+  } catch (error) {
+    el.textContent = error instanceof TypeError
+      ? "Local Vexen 1 router offline — start cloudflared or update URL in Settings."
+      : error instanceof Error ? error.message : "Could not read Vexen 1 health status.";
   }
 }
 function saveKalaSettings() {
@@ -1991,47 +2236,45 @@ if (typeof _origOpenKalaSettings === "function") {
   function loadThreads() {
     try {
       var raw = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
-      return Array.isArray(raw) ? raw : [];
-    } catch (e) { return []; }
+      if (!Array.isArray(raw)) {
+        console.warn("Saved Kala thread history is not an array.");
+        return [];
+      }
+      return raw.filter(function(thread) {
+        return thread && typeof thread.id === "string" && Array.isArray(thread.messages) &&
+          thread.messages.some(function(message) {
+            return message && ["user", "assistant"].includes(message.role) &&
+              typeof message.content === "string" && message.content.trim();
+          });
+      });
+    } catch (error) {
+      console.warn("Could not read legacy Kala thread history.", error);
+      return [];
+    }
   }
 
   function saveThreads(threads) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(threads.slice(0, 50))); } catch (e) {}
-  }
-
-  function scrapeCurrentMessages() {
-    var snapshot = window.__kala && window.__kala.getActiveChatSnapshot
-      ? window.__kala.getActiveChatSnapshot()
-      : null;
-    if (snapshot && Array.isArray(snapshot.messages)) return snapshot.messages;
-    var msgs = [];
-    var main = document.querySelector("main") || document.body;
-    var nodes = main.querySelectorAll("[data-role], .message, [class*='chat-msg'], [class*='bubble']");
-    if (nodes.length) {
-      nodes.forEach(function(n) {
-        var text = (n.innerText || "").trim();
-        if (!text || text === "Thinking...") return;
-        var role = (n.getAttribute("data-role") || (/user/i.test(n.className) ? "user" : "assistant"));
-        msgs.push({ role: role, content: text.slice(0, 4000) });
-      });
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(threads.slice(0, 50)));
+    } catch (error) {
+      console.warn("Could not save legacy Kala thread history.", error);
     }
-    return msgs;
   }
 
   function syncActiveThread() {
-    var msgs = scrapeCurrentMessages();
-    if (!msgs.length) return;
-    var threads = loadThreads();
     var snapshot = window.__kala && window.__kala.getActiveChatSnapshot
       ? window.__kala.getActiveChatSnapshot()
       : null;
-    var activeId = snapshot && snapshot.id ? snapshot.id : localStorage.getItem(ACTIVE_KEY);
-    if (!activeId) {
-      activeId = "t_" + Date.now();
-    }
-    localStorage.setItem(ACTIVE_KEY, activeId);
-    var firstUser = msgs.find(function(m) { return m.role === "user"; });
-    var title = (snapshot && snapshot.title ? snapshot.title : (firstUser ? firstUser.content : msgs[0].content))
+    if (!snapshot || !snapshot.id || !Array.isArray(snapshot.messages)) return;
+    var msgs = snapshot.messages.filter(function(message) {
+      return message && ["user", "assistant"].includes(message.role) &&
+        typeof message.content === "string" && message.content.trim();
+    });
+    if (!msgs.length) return;
+    var threads = loadThreads();
+    var activeId = String(snapshot.id);
+    var firstUser = msgs.find(function(message) { return message.role === "user"; });
+    var title = (snapshot.title || (firstUser ? firstUser.content : msgs[0].content))
       .replace(/\s+/g, " ").slice(0, 42) || "Untitled chat";
     var idx = threads.findIndex(function(t) { return t.id === activeId; });
     var entry = { id: activeId, title: title, updatedAt: Date.now(), messages: msgs };
@@ -2066,7 +2309,6 @@ if (typeof _origOpenKalaSettings === "function") {
     var txt = (btn.textContent || "").trim().toLowerCase();
     if (txt === "new chat" || txt === "+") {
       syncActiveThread();
-      localStorage.setItem(ACTIVE_KEY, "t_" + Date.now());
       return;
     }
     var label = ((btn.getAttribute("aria-label") || "") + " " + (btn.title || "") + " " + txt).trim();
