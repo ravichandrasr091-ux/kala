@@ -970,7 +970,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           const detail = response.status === 501
-            ? "Image generation is unavailable on this router (HTTP 501). Update the Vexen 1 router URL in Settings or enable its image endpoint."
+            ? "Image generation is unavailable on the Vexen 1 router. Update the router URL in Settings or enable its image endpoint."
             : typeof data.detail === "string" && data.detail.trim()
             ? data.detail.trim()
             : typeof data.error === "string" && data.error.trim()
