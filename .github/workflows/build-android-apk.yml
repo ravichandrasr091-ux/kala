@@ -115,6 +115,44 @@ jobs:
           echo "=== PHASE 2: cap add android ==="
           npm install --no-audit --no-fund --legacy-peer-deps @capacitor/app@^6.0.0
           npx cap add android
+          echo "=== Set Android package version from release tag ==="
+          TAG="${INPUT_VERSION:-${GITHUB_REF_NAME:-v2.0.0}}"
+          python3 - "$TAG" <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          tag = sys.argv[1]
+          version = tag[1:] if tag.startswith("v") else tag
+          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
+          if not match:
+              raise SystemExit(f"Invalid release version: {tag}")
+          major, minor, patch = map(int, match.groups())
+          if minor > 999 or patch > 999:
+              raise SystemExit(f"Release version is outside supported range: {tag}")
+          version_code = major * 1_000_000 + minor * 1_000 + patch
+          if version_code > 2_100_000_000:
+              raise SystemExit(f"Android versionCode is too large for {tag}")
+
+          gradle_file = Path("android/app/build.gradle")
+          content = gradle_file.read_text(encoding="utf-8")
+          content, code_count = re.subn(
+              r"(?m)^(\s*versionCode\s+)\d+\s*$",
+              rf"\g<1>{version_code}",
+              content,
+              count=1,
+          )
+          content, name_count = re.subn(
+              r'(?m)^(\s*versionName\s+)"[^"]*"\s*$',
+              rf'\g<1>"{version}"',
+              content,
+              count=1,
+          )
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not set Android versionCode/versionName.")
+          gradle_file.write_text(content, encoding="utf-8")
+          print(f"Android versionName={version}; versionCode={version_code}")
+          PY
           echo "=== Configure Kala launcher icon from assets/icon.png ==="
           mkdir -p android/app/src/main/res/drawable-nodpi
           cp www/assets/icon.png android/app/src/main/res/drawable-nodpi/kala_launcher_icon.png
@@ -206,6 +244,7 @@ jobs:
             const fs = require("fs");
             const p = "releases/manifest.json";
             const doc = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : { app: "Kala", package: "app.kala.ai", releases: [] };
+            const releasedAt = new Date().toISOString();
             const entry = {
               version: process.env.TAG,
               file: process.env.APK_FILE,
@@ -213,9 +252,15 @@ jobs:
               notes: process.env.NOTES,
               sizeMB: Number(process.env.SIZE_MB),
               sha256: process.env.SHA,
-              releasedAt: new Date().toISOString()
+              releasedAt
             };
             doc.releases = [entry, ...(doc.releases || []).filter(r => r.version !== process.env.TAG)];
+            doc.version = process.env.TAG.replace(/^v/, "");
+            doc.tag = process.env.TAG;
+            doc.name = `Kala ${process.env.TAG}`;
+            doc.published_at = releasedAt;
+            doc.download_url = entry.url;
+            doc.notes = process.env.NOTES;
             fs.writeFileSync(p, JSON.stringify(doc, null, 2) + "\n");
           '
           git config user.name "github-actions[bot]"
