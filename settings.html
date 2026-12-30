@@ -70,10 +70,11 @@
         <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-2">
           <div class="text-sm font-medium">API Base URL</div>
           <div class="flex gap-2">
-            <input id="kalaBaseUrl" readonly class="flex-1 rounded-xl bg-[#12151b] border border-white/15 px-3 py-2 text-xs font-mono text-slate-200" value="https://kala-ai.ravichandrasr091.workers.dev/v1" />
+            <input id="kalaBaseUrl" type="url" class="flex-1 rounded-xl bg-[#12151b] border border-white/15 px-3 py-2 text-xs font-mono text-slate-200" />
             <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('kalaBaseUrl').value)" class="px-3 py-2 rounded-xl border border-white/15 text-xs hover:bg-white/10">Copy</button>
           </div>
-          <div class="text-xs text-slate-400">OpenAI-compatible endpoint: <code class="text-slate-200">POST /v1/chat/completions</code> &bull; Model: <code class="text-slate-200">kala:latest</code></div>
+          <div class="text-xs text-slate-400">Vexen 1 router endpoint: <code class="text-slate-200">POST /v1/chat</code> &bull; Local model: <code class="text-slate-200">kala:latest</code></div>
+          <p id="kalaBaseUrlError" role="alert" class="hidden text-xs text-rose-300"></p>
         </div>
 
         <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-3">
@@ -102,9 +103,8 @@
 
         <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-2">
           <div class="text-sm font-medium">Quickstart (cURL)</div>
-          <pre class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://kala-ai.ravichandrasr091.workers.dev/v1/chat/completions \
+          <pre class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://ampland-jon-interactive-costa.trycloudflare.com/v1/chat \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_KALA_SECRET_KEY" \
   -d '{"model":"kala:latest","messages":[{"role":"user","content":"Hello Kala"}]}'</pre>
         </div>
 
@@ -163,6 +163,14 @@
   <script>
     (function() {
       var KEY = "kala_settings_v1";
+      var ROUTER_URL_KEY = "kala_image_api_base";
+      var DEFAULT_ROUTER_URL = "https://ampland-jon-interactive-costa.trycloudflare.com";
+      var routerUrl = (localStorage.getItem(ROUTER_URL_KEY) || "").trim();
+      if (/^https?:\/\/(?:(?:127\.0\.0\.1|localhost):8787|kala-ai\.ravichandrasr091\.workers\.dev)(?:\/.*)?$/i.test(routerUrl)) {
+        routerUrl = DEFAULT_ROUTER_URL;
+        localStorage.setItem(ROUTER_URL_KEY, routerUrl);
+      }
+      document.getElementById("kalaBaseUrl").value = routerUrl || DEFAULT_ROUTER_URL;
       var cfg = {};
       try { cfg = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch(_) {}
       document.getElementById("googleClientId").value = localStorage.getItem("kala_google_client_id") || cfg.googleClientId || "";
@@ -176,7 +184,7 @@
 
       var threads = [];
       try { threads = JSON.parse(localStorage.getItem("kala_threads_v1") || "[]"); } catch(_) {}
-      document.getElementById("quotaSummary").textContent = "Stored local threads: " + threads.length + " • Worker: https://kala-ai.ravichandrasr091.workers.dev";
+      document.getElementById("quotaSummary").textContent = "Stored local threads: " + threads.length + " • Vexen 1 router: " + (routerUrl || DEFAULT_ROUTER_URL);
 
       document.querySelectorAll(".tab-btn").forEach(function(btn) {
         btn.onclick = function() {
@@ -189,6 +197,23 @@
       });
 
       document.getElementById("saveAllBtn").onclick = function() {
+        var routerInput = document.getElementById("kalaBaseUrl");
+        var routerError = document.getElementById("kalaBaseUrlError");
+        var nextRouterUrl;
+        try {
+          var parsedRouterUrl = new URL(routerInput.value.trim() || DEFAULT_ROUTER_URL);
+          if (!["http:", "https:"].includes(parsedRouterUrl.protocol) || parsedRouterUrl.username || parsedRouterUrl.password || parsedRouterUrl.search || parsedRouterUrl.hash) {
+            throw new Error("Enter an HTTP or HTTPS router URL without credentials, query, or fragment.");
+          }
+          nextRouterUrl = parsedRouterUrl.href.replace(/\/+$/, "");
+          routerError.classList.add("hidden");
+        } catch (error) {
+          routerError.textContent = error instanceof Error ? error.message : "Enter a valid router URL.";
+          routerError.classList.remove("hidden");
+          routerInput.focus();
+          return;
+        }
+        localStorage.setItem(ROUTER_URL_KEY, nextRouterUrl);
         var gid = document.getElementById("googleClientId").value.trim();
         if (gid) localStorage.setItem("kala_google_client_id", gid);
         var next = {

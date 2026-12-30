@@ -115,6 +115,32 @@ jobs:
           echo "=== PHASE 2: cap add android ==="
           npm install --no-audit --no-fund --legacy-peer-deps @capacitor/app@^6.0.0
           npx cap add android
+          echo "=== Configure Kala launcher icon from assets/icon.png ==="
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp www/assets/icon.png android/app/src/main/res/drawable-nodpi/kala_launcher_icon.png
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+
+          def set_launcher_icon(match):
+              tag = match.group(0)
+              for attribute in ("icon", "roundIcon"):
+                  value = f'android:{attribute}="@drawable/kala_launcher_icon"'
+                  pattern = rf'android:{attribute}="[^"]*"'
+                  if re.search(pattern, tag):
+                      tag = re.sub(pattern, value, tag)
+                  elif attribute == "icon":
+                      tag = tag[:-1] + " " + value + ">"
+              return tag
+
+          updated, replacements = re.subn(r"<application\b[^>]*>", set_launcher_icon, content, count=1)
+          if replacements != 1:
+              raise SystemExit("Could not locate the Android application tag for icon setup.")
+          manifest.write_text(updated, encoding="utf-8")
+          PY
           echo "=== PHASE 3: cap sync android ==="
           npx cap sync android
           echo "=== PHASE 4: local.properties ==="

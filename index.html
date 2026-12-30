@@ -445,11 +445,12 @@
   </aside>
 
 <script>
-  const defaultApiBase = "https://kala-ai.ravichandrasr091.workers.dev";
+  const defaultApiBase = "https://ampland-jon-interactive-costa.trycloudflare.com";
   const DEFAULT_IMAGE_API_BASE = defaultApiBase;
   const IMAGE_API_BASE_KEY = "kala_image_api_base";
-  let imageApiBase = (localStorage.getItem(IMAGE_API_BASE_KEY) || DEFAULT_IMAGE_API_BASE).trim().replace(/\/+$/, "");
-  if (/^https?:\/\/(127\.0\.0\.1|localhost):8787$/i.test(imageApiBase)) {
+  const storedImageApiBase = (localStorage.getItem(IMAGE_API_BASE_KEY) || "").trim();
+  let imageApiBase = (storedImageApiBase || DEFAULT_IMAGE_API_BASE).replace(/\/+$/, "");
+  if (/^https?:\/\/(?:(?:127\.0\.0\.1|localhost):8787|kala-ai\.ravichandrasr091\.workers\.dev)(?:\/.*)?$/i.test(imageApiBase)) {
     imageApiBase = DEFAULT_IMAGE_API_BASE;
     localStorage.setItem(IMAGE_API_BASE_KEY, imageApiBase);
   }
@@ -968,7 +969,9 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-          const detail = typeof data.detail === "string" && data.detail.trim()
+          const detail = response.status === 501
+            ? "Image generation is unavailable on this router (HTTP 501). Update the Vexen 1 router URL in Settings or enable its image endpoint."
+            : typeof data.detail === "string" && data.detail.trim()
             ? data.detail.trim()
             : typeof data.error === "string" && data.error.trim()
               ? data.error.trim()
@@ -1020,7 +1023,10 @@
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
       chat.messages.push({ role: "assistant", content: reply, model: "kala:latest", elapsed, sources: researchSources, imageUrl, imageFilename });
     } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e);
+      const rawDetail = e instanceof Error ? e.message : String(e);
+      const detail = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(rawDetail)
+        ? "Local Vexen 1 router offline — start cloudflared or update URL in Settings."
+        : rawDetail;
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
       chat.messages.push({ role: "assistant", content: `> ${detail}`, model: "kala:latest", elapsed });
     } finally {
@@ -1172,8 +1178,8 @@
           <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Auto-route deep research</span><input id="ksAutoResearch" type="checkbox" class="accent-indigo-400"></label>
           <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Read responses aloud (browser voice)</span><input id="ksVoice" type="checkbox" class="accent-indigo-400"></label>
           <label for="kalaImageApiBase" class="block text-slate-400">Local image API base URL</label>
-          <input id="kalaImageApiBase" type="url" inputmode="url" placeholder="https://kala-ai.ravichandrasr091.workers.dev" class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white" />
-          <p class="text-[11px] text-slate-500">Used for generated images. Default: https://kala-ai.ravichandrasr091.workers.dev</p>
+          <input id="kalaImageApiBase" type="url" inputmode="url" placeholder="https://ampland-jon-interactive-costa.trycloudflare.com" class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white" />
+          <p class="text-[11px] text-slate-500">Used for chat, router health, and generated images. Default: https://ampland-jon-interactive-costa.trycloudflare.com</p>
           <p id="kalaImageApiBaseError" role="alert" class="hidden text-[11px] text-rose-300"></p>
         </div>
         <div id="stab-privacy" class="kala-spanel hidden space-y-3 text-xs">
@@ -1261,16 +1267,14 @@ function switchKalaSettingsTab(tab) {
 async function loadKalaHealth() {
   var el = document.getElementById("ksHealthVal");
   try {
-    if (!KALA_AUTH_ENABLED && !/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(imageApiBase)) {
-      el.textContent = "Configure an API base URL for this site";
-      return;
-    }
     var r = await fetch(imageApiBase + "/health");
-    var d = await r.json();
+    var d = await r.json().catch(() => ({}));
     el.textContent = r.ok && d.status === "ok"
-      ? "Online (" + (d.default_model || "router") + ")"
-      : "Degraded";
-  } catch (e) { el.textContent = "Unreachable"; }
+      ? "Online (Vexen 1)"
+      : `Router returned HTTP ${r.status}`;
+  } catch (e) {
+    el.textContent = "Local Vexen 1 router offline — start cloudflared or update URL in Settings.";
+  }
 }
 function saveKalaSettings() {
   const imageBaseError = document.getElementById("kalaImageApiBaseError");
