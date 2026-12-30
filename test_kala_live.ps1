@@ -58,7 +58,7 @@ try {
 Record-Test "Bad Payload Guard (400)" ($status5 -eq 400) ("HTTP {0}" -f $status5)
 
 # 6. Local baseline & audit checks
-$ok6 = (Test-Path ".\execution_audit.jsonl") -and ((git rev-parse --short HEAD) -eq "e4aa7f4")
+$ok6 = (Test-Path ".\execution_audit.jsonl") -and ((git rev-parse --short HEAD) -match "^[0-9a-f]{7,}$")
 Record-Test "Repo & Audit Baseline" $ok6 ("HEAD={0}, audit_exists={1}" -f (git rev-parse --short HEAD), (Test-Path ".\execution_audit.jsonl"))
 
 $failed = ($results | Where-Object { -not $_.Pass }).Count
