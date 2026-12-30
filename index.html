@@ -326,6 +326,7 @@
   }
 </style>
   <link rel="stylesheet" href="kala-ux.css">
+  <link rel="stylesheet" href="kala-guard.css">
 </head>
 <body class="h-screen flex overflow-hidden">
 
@@ -615,6 +616,7 @@
   function artifactDocument(source, language) {
     const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`;
     const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style>  <link rel="stylesheet" href="kala-ux.css">
+  <link rel="stylesheet" href="kala-guard.css">
 </head><body>${content}  <script src="kala-ux.js"></script>
 </body></html>`;
     if (language === "svg") {

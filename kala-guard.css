@@ -1,0 +1,32 @@
+/* Emergency containment & layout guard for Kala workspace */
+main, .workspace, .chat-main, .artifact-pane, [data-artifact-preview] {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.artifact-pane pre, .artifact-pane code, .kala-artifact-card pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 360px;
+  overflow: auto;
+}
+
+img[alt*="artifact" i], .artifact-pane img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Keep composer usable on desktop & mobile */
+.composer, .input-bar, form[class*="composer"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+}
+.composer textarea, .composer input[type="text"], .input-bar textarea {
+  flex: 1 1 auto;
+  min-width: 120px;
+}
