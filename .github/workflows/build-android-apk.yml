@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 jobs:
   build-and-publish:
@@ -305,3 +306,26 @@ jobs:
               exit 1
             fi
           done
+
+          PAGES_COMMIT="$(git rev-parse HEAD)"
+          gh api --method POST "repos/${REPO_SLUG}/pages/builds" >/dev/null
+          for attempt in $(seq 1 60); do
+            BUILD_JSON="$(gh api "repos/${REPO_SLUG}/pages/builds/latest")"
+            BUILD_COMMIT="$(printf '%s' "$BUILD_JSON" | jq -r '.commit // empty')"
+            BUILD_STATUS="$(printf '%s' "$BUILD_JSON" | jq -r '.status // empty')"
+            if [ "$BUILD_COMMIT" = "$PAGES_COMMIT" ]; then
+              case "$BUILD_STATUS" in
+                built)
+                  echo "Pages build for $PAGES_COMMIT completed successfully."
+                  exit 0
+                  ;;
+                errored)
+                  printf '%s\n' "$BUILD_JSON" | jq -c '.error' >&2
+                  exit 1
+                  ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for the Pages build for $PAGES_COMMIT." >&2
+          exit 1
