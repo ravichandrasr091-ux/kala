@@ -9,6 +9,7 @@ export function classifyEpistemicMode(queryText) {
   if (/(will happen in 20\d\d|predict|forecast|future event|next year|who will win)/.test(q)) {
     return "future_uncertainty";
   }
+  if (/(doi|peer-reviewed|citations?|sources?)/.test(q)) return "source_verification";
   return "general";
 }
 
@@ -30,9 +31,10 @@ export function validateResponse({ query, reply, verifiedMath = null, sources = 
 
   // 2. Check for unverified citations when no live search sources were provided
   const hasUrls = /https?:\/\/\S+/i.test(text);
+  const hasBareDoi = /\b10\.\d{4,9}\/\S+/i.test(text);
   const hasAcademicCite = /\b(et al\.|doi:|journal of|nature\s+\(\d{4}\)|science\s+\(\d{4}\)|arxiv:)/i.test(text);
   let citationsVerified = true;
-  if (!searchUsed && sources.length === 0 && (hasUrls || hasAcademicCite)) {
+  if (!searchUsed && sources.length === 0 && (hasUrls || hasAcademicCite || hasBareDoi)) {
     citationsVerified = false;
     warnings.push("UNVERIFIED_CITATION_WITHOUT_SOURCES");
   }
