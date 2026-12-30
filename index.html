@@ -12,6 +12,8 @@
   <link rel="apple-touch-icon" href="assets/icon.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="kala-image-ui.css" />
+  <script src="kala-image-ui.js"></script>
   <style>
     :root { --bg:#131314; --rail:#1e1f20; --pill:#1e1f20; --line:#2f3136; --ink:#e3e3e3; --muted:#9aa0a6; --accent:#a8c7fa; }
     body { background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; }
@@ -31,8 +33,11 @@
     #promptInput {
       flex:1 1 auto !important;
       width:auto;
-      min-width:0 !important;
+      min-width:120px !important;
       box-sizing:border-box;
+    }
+    @media (max-width: 360px) {
+      #composerBar .composer { gap:4px; padding-left:8px; padding-right:8px; }
     }
     .prose-ai { font-size:0.98rem; line-height:1.76; color:var(--ink); }
     .prose-ai > :first-child { margin-top:0; }
@@ -483,6 +488,7 @@
     chats: JSON.parse(localStorage.getItem("kala_chats_v6") || "[]"),
     activeId: null,
     attachments: [],
+    imageEditMode: false,
     attachmentError: "",
     loading: false,
     recognition: null,
@@ -605,9 +611,43 @@
   function renderImageOutput(message) {
     const source = safeImageSource(message.imageUrl);
     if (!source) return `<p class="text-sm text-slate-400">Image preview unavailable.</p>`;
-    const safeSource = escapeHtml(source);
-    const filename = escapeHtml(message.imageFilename || "kala-generated-image.png");
-    return `<figure class="m-0 max-w-full space-y-2"><a href="${safeSource}" target="_blank" rel="noopener noreferrer" aria-label="Open generated image"><img src="${safeSource}" alt="Generated image" loading="lazy" decoding="async" class="max-h-[70vh] max-w-full rounded-xl border border-white/10 object-contain" /></a><figcaption class="flex gap-4 text-sm"><a href="${safeSource}" download="${filename}" class="text-blue-200 hover:underline">Download</a><a href="${safeSource}" target="_blank" rel="noopener noreferrer" class="text-blue-200 hover:underline">Open image</a></figcaption></figure>`;
+    return window.KalaImageUI.imageCard({
+      source,
+      filename: message.imageFilename,
+      prompt: message.imagePrompt || "",
+      index: message.index,
+    });
+  }
+  function renderAssistantContent(message, index) {
+    if (message.imageError) {
+      return window.KalaImageUI.errorCard({ ...message.imageError, index });
+    }
+    if (message.imageUrl) {
+      return renderImageOutput({ ...message, index });
+    }
+    if (message.mediaOutput) {
+      return `<pre><code>${escapeHtml(message.content || "")}</code></pre>`;
+    }
+    if (Array.isArray(message.sources)) {
+      return renderResearchAnswer(message.content, message.sources);
+    }
+    return marked.parse(message.content || "");
+  }
+  function imageFailureReason(error) {
+    const detail = error instanceof Error ? error.message : String(error || "");
+    if (/failed to fetch|networkerror|load failed/i.test(detail)) {
+      return "Image service is offline. Check the Vexen 1 router or update its URL in Settings.";
+    }
+    if (/HTTP 503\b/i.test(detail)) {
+      return "Image service is temporarily unavailable (HTTP 503). Try again shortly.";
+    }
+    if (/HTTP 501\b/i.test(detail)) {
+      return "Image generation is not enabled on this router. Enable its image endpoint or update the router URL in Settings.";
+    }
+    if (/traceback|stack trace|^\s*at\s.+\(.+:\d+:\d+\)/im.test(detail)) {
+      return "The image service returned an unexpected error. Try again.";
+    }
+    return detail.replace(/[\r\n\t]+/g, " ").trim().slice(0, 320) || "The image service did not complete the request.";
   }
   function isImageGenerationPrompt(prompt) {
     const action = /\b(?:generate|create|make|draw|paint|illustrate|render|design)\b/i.test(prompt);
@@ -838,7 +878,7 @@
     closeRail();
     const id = Date.now().toString();
     state.chats.unshift({ id, title: "New chat", messages: [] });
-    state.activeId = id; state.attachments = []; renderAttachments(); saveState(); render();
+    state.activeId = id; state.attachments = []; state.imageEditMode = false; renderAttachments(); saveState(); render();
   }
   function clearCurrentChat() { const c = currentChat(); if (!c) return; c.messages = []; c.title = "New chat"; saveState(); render(); }
   function deleteChat(id, e) {
@@ -928,7 +968,13 @@
     document.getElementById("imageInput").value = "";
     document.getElementById("fileInput").value = "";
   }
-  function removeAttachment(i) { state.attachments.splice(i, 1); renderAttachments(); }
+  function removeAttachment(i) {
+    const [removed] = state.attachments.splice(i, 1);
+    if (removed?.kind === "image" && !state.attachments.some((attachment) => attachment.kind === "image")) {
+      state.imageEditMode = false;
+    }
+    renderAttachments();
+  }
   function renderAttachments() {
     attachmentChips.innerHTML = state.attachments.map((attachment, i) => {
       const preview = attachment.kind === "image"
@@ -936,8 +982,36 @@
         : `<span class="grid h-[26px] w-[26px] place-items-center rounded-md bg-white/10 text-[8px] uppercase text-slate-300">File</span>`;
       return `<span class="attachment-chip inline-flex items-center gap-2 rounded-xl bg-white/[0.08] py-1 pl-1 pr-1.5 text-xs text-slate-200">${preview}<span class="min-w-0 truncate">${escapeHtml(attachment.name)}</span><button type="button" class="min-h-[44px] min-w-[44px] rounded-full hover:bg-white/10" aria-label="Remove ${escapeHtml(attachment.name)}" onclick="removeAttachment(${i})">×</button></span>`;
     }).join("");
+    promptInput.placeholder = state.imageEditMode ? "Describe how to edit this image..." : "Ask Kala anything";
+    document.querySelector("#composerBar .composer").dataset.imageEditMode = String(state.imageEditMode);
     attachmentStatus.textContent = state.attachmentError;
     attachmentStatus.classList.toggle("hidden", !state.attachmentError);
+  }
+
+  function editGeneratedImage(index) {
+    const message = currentChat()?.messages[index];
+    const source = safeImageSource(message?.imageUrl);
+    if (!source || !source.startsWith("data:image/")) {
+      state.attachmentError = "This generated image is not available as a local reference.";
+      renderAttachments();
+      return;
+    }
+    state.attachments = state.attachments.filter((attachment) => attachment.kind !== "image");
+    state.attachments.push({ kind: "image", name: "generated-image-reference.png", dataUrl: source });
+    state.imageEditMode = true;
+    state.attachmentError = "";
+    renderAttachments();
+    promptInput.focus();
+  }
+
+  async function copyImagePrompt(index) {
+    const prompt = currentChat()?.messages[index]?.imagePrompt;
+    if (!prompt) return;
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch (error) {
+      console.warn("Could not copy the image prompt.", error);
+    }
   }
 
   async function sendMessage(overrideText, { regenerate = false } = {}) {
@@ -945,6 +1019,10 @@
     const rawText = (overrideText ?? promptInput.value).trim();
     if (!rawText && !state.attachments.length && !regenerate) return;
     const chat = currentChat(); if (!chat) return;
+    const priorUserMessage = regenerate
+      ? [...chat.messages].reverse().find((message) => message.role === "user")
+      : null;
+    const imageEditMode = state.imageEditMode || Boolean(regenerate && priorUserMessage?.imageEdit);
 
     const parts = [rawText];
     const images = [];
@@ -952,7 +1030,10 @@
       if (a.kind === "image") images.push(a.dataUrl);
       else if (a.text) parts.push(`\n\n[Attached file: ${a.name}]\n${a.text}`);
     }
-    const imageRequest = getKalaPrefs().autoImg && isImageGenerationPrompt(rawText) && images.length === 0;
+    if (regenerate && imageEditMode && priorUserMessage?.images?.length) {
+      images.push(...priorUserMessage.images);
+    }
+    const imageRequest = imageEditMode || (getKalaPrefs().autoImg && isImageGenerationPrompt(rawText) && images.length === 0);
     if (!regenerate) {
       chat.messages.push({
         role: "user",
@@ -960,9 +1041,11 @@
         rawPrompt: parts.join("").trim(),
         images,
         files: state.attachments.map(({ kind, name }) => ({ kind, name })),
+        imageEdit: imageEditMode,
       });
       if (chat.title === "New chat") chat.title = (rawText || "Session").slice(0, 34);
       state.attachments = [];
+      state.imageEditMode = false;
       renderAttachments();
       promptInput.value = "";
       promptInput.style.height = "auto";
@@ -971,8 +1054,12 @@
 
     const row = document.createElement("div");
     row.className = "flex items-start gap-3.5";
-    row.innerHTML = `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div><div class="thinking-indicator"><span class="thinking-orb" aria-hidden="true"></span><span>${imageRequest ? "Generating image…" : "Thinking…"}</span></div>`;
+    let stopImageStatus = null;
+    row.innerHTML = imageRequest
+      ? `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div>${window.KalaImageUI.loadingCard(rawText)}`
+      : `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div><div class="thinking-indicator"><span class="thinking-orb" aria-hidden="true"></span><span>Thinking…</span></div>`;
     chatContainer.appendChild(row);
+    if (imageRequest) stopImageStatus = window.KalaImageUI.startStatusCycle(row.querySelector("[data-kala-image-loading]"));
     chatScroll.scrollTop = chatScroll.scrollHeight;
 
     const t0 = performance.now();
@@ -989,6 +1076,7 @@
             width: 1024,
             height: 1024,
             filename,
+            ...(imageEditMode && images[0] ? { reference_image: images[0] } : {}),
           }),
         });
         const data = await response.json().catch(() => ({}));
@@ -1045,15 +1133,27 @@
         }
       }
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
-      chat.messages.push({ role: "assistant", content: reply, model: "kala:latest", elapsed, sources: researchSources, imageUrl, imageFilename });
+      chat.messages.push({
+        role: "assistant",
+        content: reply,
+        model: "kala:latest",
+        elapsed,
+        sources: researchSources,
+        imageUrl,
+        imageFilename,
+        imagePrompt: imageUrl ? rawText : "",
+      });
     } catch (e) {
       const rawDetail = e instanceof Error ? e.message : String(e);
       const detail = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(rawDetail)
         ? "Local Vexen 1 router offline — start cloudflared or update URL in Settings."
         : rawDetail;
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
-      chat.messages.push({ role: "assistant", content: `> ${detail}`, model: "kala:latest", elapsed });
+      chat.messages.push(imageRequest
+        ? { role: "assistant", content: "", model: "kala:latest", elapsed, imageError: { prompt: rawText, reason: imageFailureReason(rawDetail) } }
+        : { role: "assistant", content: `> ${detail}`, model: "kala:latest", elapsed });
     } finally {
+      if (stopImageStatus) stopImageStatus();
       state.loading = false; saveState(); renderQuota(); render();
     }
   }
@@ -1115,7 +1215,7 @@
     }
     chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
       ? renderUserMessage(m)
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${m.imageUrl ? renderImageOutput(m) : m.mediaOutput ? `<pre><code>${escapeHtml(m.content || "")}</code></pre>` : Array.isArray(m.sources) ? renderResearchAnswer(m.content, m.sources) : marked.parse(m.content || "")}</div>${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
+      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${renderAssistantContent(m, index)}</div>${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
     ).join("");
     addCodeActions();
     chatScroll.scrollTop = chatScroll.scrollHeight;
