@@ -18,6 +18,22 @@
     .rail { background:var(--rail); border-color:var(--line); }
     .line { border-color:var(--line); }
     .composer { background:var(--pill); border:1px solid var(--line); }
+    #mainHeader {
+      position:relative;
+      z-index:20;
+      flex:0 0 56px;
+      isolation:isolate;
+      background:#0b0c10;
+    }
+    #composerBar { flex:0 0 auto; width:100%; min-width:0; }
+    #composerBar > div, #composerBar .composer { min-width:0; }
+    #composerBar .composer { display:flex; width:100%; }
+    #promptInput {
+      flex:1 1 auto !important;
+      width:auto;
+      min-width:0 !important;
+      box-sizing:border-box;
+    }
     .prose-ai { font-size:0.98rem; line-height:1.76; color:var(--ink); }
     .prose-ai > :first-child { margin-top:0; }
     .prose-ai h1,.prose-ai h2,.prose-ai h3 { color:#fff; font-weight:600; margin:1.2rem 0 0.45rem; }
@@ -237,9 +253,10 @@
         top:0;
         z-index:20;
         height:56px;
+        flex:0 0 56px;
         padding:4px 8px;
         gap:4px;
-        background:var(--bg);
+        background:#0b0c10;
       }
       #mainHeader > div:last-child { gap:3px; }
       #headerQuota {
@@ -268,10 +285,13 @@
         bottom:0;
         z-index:20;
         flex:0 0 auto;
+        width:100%;
+        min-width:0;
         padding:8px 12px max(12px, env(safe-area-inset-bottom));
         background:var(--bg);
       }
       #composerBar > div { max-width:none; }
+      #composerBar .composer { flex-wrap:nowrap; min-width:0; }
       #composerBar label, #composerBar button { min-width:44px; min-height:44px; }
       #composerBar label { display:flex; align-items:center; justify-content:center; }
       .artifact-drawer { width:100vw; }
@@ -443,7 +463,7 @@
       <div><h2 class="text-sm font-medium text-white">Code preview</h2><p id="artifactLabel" class="mt-1 text-[11px] text-slate-400">Sandboxed artifact</p></div>
       <button onclick="closeArtifact()" aria-label="Close code preview" class="min-w-[44px] min-h-[44px] rounded-full text-slate-300 hover:bg-white/10">×</button>
     </header>
-    <iframe id="artifactFrame" class="artifact-frame" title="Sandboxed code artifact preview" sandbox="allow-scripts"></iframe>
+    <iframe id="artifactFrame" class="artifact-frame" title="Sandboxed code artifact preview" sandbox=""></iframe>
   </aside>
 
 <script>
@@ -614,22 +634,21 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function artifactDocument(source, language) {
-    const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'">`;
-    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}</style>  <link rel="stylesheet" href="kala-ux.css">
-  <link rel="stylesheet" href="kala-guard.css">
-</head><body>${content}  <script src="kala-ux.js"></script>
-</body></html>`;
+    const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'none'; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">`;
+    const shell = content => `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:24px;color:#202124;font:16px/1.5 system-ui,sans-serif;background:#f8fafc}button{font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:#eef0f3;border-radius:10px}</style></head><body>${content}</body></html>`;
     if (language === "svg") {
-      const sourceUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
-      return shell(`<img alt="SVG artifact preview" style="display:block;max-width:100%;max-height:calc(100vh - 48px);margin:auto" src="${escapeHtml(sourceUrl)}">`);
+      const svg = new DOMParser().parseFromString(source, "image/svg+xml");
+      if (svg.querySelector("parsererror") || svg.documentElement?.localName !== "svg") {
+        return shell(`<main><h1>SVG preview unavailable</h1><p>The source is not valid SVG. You can still download the artifact.</p><pre><code>${escapeHtml(source)}</code></pre></main>`);
+      }
+      return shell(`<main style="display:grid;min-height:calc(100vh - 48px);place-items:center"><div style="max-width:100%;max-height:calc(100vh - 48px);overflow:auto">${source}</div></main>`);
     }
     if (language === "html") return shell(source);
     if (language === "css") {
       const safeCss = source.replace(/<\/style/gi, "<\\/style");
-      return shell(`<style>${safeCss}</style><main class="artifact-sample"><article class="card"><h1>Live style preview</h1><p>Your CSS is applied to this sample content.</p><button>Sample button</button></article></main>`);
+      return shell(`<style>${safeCss}</style><main class="artifact-sample"><article class="card"><h1>Style sample</h1><p>Your CSS is applied to this sample content.</p><button>Sample button</button></article></main>`);
     }
-    const safeScript = source.replace(/<\/script/gi, "<\\/script");
-    return shell(`<main id="artifact-output"><h1>JavaScript preview</h1><p>Output from the code will appear here.</p></main><script>${safeScript}<\/script>`);
+    return shell(`<main id="artifact-output"><h1>Code preview</h1><p>JavaScript is not executed in this isolated preview. Download the artifact to use it.</p></main>`);
   }
   function openArtifact(source, language) {
     const drawer = document.getElementById("artifactDrawer");

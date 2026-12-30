@@ -17,8 +17,7 @@
 
     /* Polish top Kala header & thinking indicator to match Gemini */
     #mainHeader, header {
-      background: rgba(19, 19, 20, 0.92) !important;
-      backdrop-filter: blur(10px);
+      background: #0b0c10 !important;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
     }
     #mainHeader [class*="dot"],
