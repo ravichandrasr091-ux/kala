@@ -175,6 +175,28 @@ export default {
               `\n\nDETERMINISTIC MATH RESULT (engine=deterministic_js): Re = ${reRounded} (exact ${reExact}). Use this exact value.`;
           }
         }
+        const keMatch = lowerMsg.match(/kinetic\s+energy.*?(?:m|mass)\s*=\s*([0-9.eE+-]+).*?(?:v|velocity)\s*=\s*([0-9.eE+-]+)/);
+        if (!verifiedMathResult && keMatch) {
+          const m = Number(keMatch[1]);
+          const v = Number(keMatch[2]);
+          if (Number.isFinite(m) && Number.isFinite(v)) {
+            const ke = 0.5 * m * v * v;
+            verifiedMathResult = { kind: "kinetic_energy", engine: "deterministic_js", inputs: { m, v }, exact: ke, rounded_2: Number(ke.toFixed(2)) };
+            verifiedMathContext += `\n\nDETERMINISTIC MATH VERIFICATION (must match exactly in final reply): Kinetic energy KE = ${ke.toFixed(2)} J (exact ${ke}) for m=${m}, v=${v}.`;
+          }
+        }
+
+        const rectMatch = lowerMsg.match(/rectangle\s+area.*?(?:width|w)\s*=\s*([0-9.eE+-]+).*?(?:height|length|h|l)\s*=\s*([0-9.eE+-]+)/);
+        if (!verifiedMathResult && rectMatch) {
+          const width = Number(rectMatch[1]);
+          const height = Number(rectMatch[2]);
+          if (Number.isFinite(width) && Number.isFinite(height)) {
+            const area = width * height;
+            verifiedMathResult = { kind: "rectangle_area", engine: "deterministic_js", inputs: { width, height }, exact: area, rounded_2: Number(area.toFixed(2)) };
+            verifiedMathContext += `\n\nDETERMINISTIC MATH VERIFICATION (must match exactly in final reply): Rectangle area = ${area.toFixed(2)} (exact ${area}) for width=${width}, height=${height}.`;
+          }
+        }
+
 
         let memoryContext = "";
         const useMemory = body.use_memory !== false;
