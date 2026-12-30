@@ -18,13 +18,9 @@
         const txt = wrap.querySelector(".kala-proc-text");
         if (txt) txt.textContent = STEPS[i];
       }, 2200);
-      wrap.stop = (finalLabel) => {
+      wrap.stop = () => {
         clearInterval(timer);
-        if (finalLabel) {
-          wrap.innerHTML = `<details class="kala-proc-steps"><summary>${finalLabel}</summary><div>${STEPS.join(" → ")}</div></details>`;
-        } else {
-          wrap.remove();
-        }
+        wrap.remove();
       };
       return wrap;
     },

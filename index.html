@@ -861,9 +861,7 @@
     return `<div class="kala-router-notice" role="status"><strong>Vexen 1 status</strong><p>${escapeHtml(message.content || "Request stopped.")}</p></div>`;
   }
   function renderProcessingTrace(label) {
-    if (!label) return "";
-    const steps = "Analyzing request... → Routing to Vexen 1 local engine... → Preparing output... → Finalizing response...";
-    return `<details class="kala-proc-steps"><summary>${escapeHtml(label)}</summary><div>${escapeHtml(steps)}</div></details>`;
+    return "";
   }
   function imageFailureReason(error) {
     const detail = error instanceof Error ? error.message : String(error || "");
