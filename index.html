@@ -475,7 +475,7 @@
   </aside>
 
 <script>
-  const defaultApiBase = "https://ampland-jon-interactive-costa.trycloudflare.com";
+  const defaultApiBase = "https://kala-api.ravichandrasr091.workers.dev";
   const DEFAULT_IMAGE_API_BASE = defaultApiBase;
   const IMAGE_API_BASE_KEY = "kala_image_api_base";
   const storedImageApiBase = (localStorage.getItem(IMAGE_API_BASE_KEY) || "").trim();
@@ -1789,8 +1789,8 @@
           <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Auto-route deep research</span><input id="ksAutoResearch" type="checkbox" class="accent-indigo-400"></label>
           <label class="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>Read responses aloud (browser voice)</span><input id="ksVoice" type="checkbox" class="accent-indigo-400"></label>
           <label for="kalaImageApiBase" class="block text-slate-400">Local image API base URL</label>
-          <input id="kalaImageApiBase" type="url" inputmode="url" placeholder="https://ampland-jon-interactive-costa.trycloudflare.com" class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white" />
-          <p class="text-[11px] text-slate-500">Used for chat, router health, and generated images. Default: https://ampland-jon-interactive-costa.trycloudflare.com</p>
+          <input id="kalaImageApiBase" type="url" inputmode="url" placeholder="https://kala-api.ravichandrasr091.workers.dev" class="w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white" />
+          <p class="text-[11px] text-slate-500">Used for chat, router health, and generated images. Default: https://kala-api.ravichandrasr091.workers.dev</p>
           <p id="kalaImageApiBaseError" role="alert" class="hidden text-[11px] text-rose-300"></p>
         </div>
         <div id="stab-privacy" class="kala-spanel hidden space-y-3 text-xs">

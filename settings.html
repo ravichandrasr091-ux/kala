@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -103,7 +103,7 @@
 
         <div class="p-4 rounded-xl bg-[#0b0d10] border border-white/10 space-y-2">
           <div class="text-sm font-medium">Quickstart (cURL)</div>
-          <pre class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://ampland-jon-interactive-costa.trycloudflare.com/v1/chat \
+          <pre class="overflow-x-auto rounded-xl bg-[#12151b] border border-white/10 p-3 text-xs font-mono text-slate-300">curl https://kala-api.ravichandrasr091.workers.dev/v1/chat \
   -H "Content-Type: application/json" \
   -d '{"model":"kala:latest","messages":[{"role":"user","content":"Hello Kala"}]}'</pre>
         </div>
@@ -164,7 +164,7 @@
     (function() {
       var KEY = "kala_settings_v1";
       var ROUTER_URL_KEY = "kala_image_api_base";
-      var DEFAULT_ROUTER_URL = "https://ampland-jon-interactive-costa.trycloudflare.com";
+      var DEFAULT_ROUTER_URL = "https://kala-api.ravichandrasr091.workers.dev";
       var routerUrl = (localStorage.getItem(ROUTER_URL_KEY) || "").trim();
       if (/^https?:\/\/(?:(?:127\.0\.0\.1|localhost):8787|kala-ai\.ravichandrasr091\.workers\.dev)(?:\/.*)?$/i.test(routerUrl)) {
         routerUrl = DEFAULT_ROUTER_URL;
