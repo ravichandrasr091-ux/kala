@@ -1,0 +1,6 @@
+.wrangler/
+.dev.vars
+*.bak
+.venv/
+__pycache__/
+execution_audit.jsonl

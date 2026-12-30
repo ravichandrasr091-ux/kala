@@ -1,0 +1,11 @@
+name = "kala-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "kala_memory"
+database_name = "kala-memory"
+database_id = "731d50c9-86c3-44ab-b5d4-f8d91f519c71"
