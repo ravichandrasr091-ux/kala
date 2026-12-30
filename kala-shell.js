@@ -1,5 +1,5 @@
 (function() {
-  var WORKER_URL = "https://kala-ai.ravichandrasr091.workers.dev";
+  var WORKER_URL = "https://kala-api.ravichandrasr091.workers.dev";
   var THEME_KEY = "kala_theme_v1";
   var TEMP_KEY = "kala_temp_chat_v1";
 

@@ -239,58 +239,69 @@ jobs:
           SIZE_MB: ${{ steps.build.outputs.size_mb }}
         run: |
           set -euo pipefail
-          mkdir -p releases
-          node -e '
-            const fs = require("fs");
-            const p = "releases/manifest.json";
-            const doc = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : { app: "Kala", package: "app.kala.ai", releases: [] };
-            const releasedAt = new Date().toISOString();
-            const entry = {
-              version: process.env.TAG,
-              file: process.env.APK_FILE,
-              url: `https://github.com/${process.env.REPO_SLUG}/releases/download/${process.env.TAG}/${process.env.APK_FILE}`,
-              notes: process.env.NOTES,
-              sizeMB: Number(process.env.SIZE_MB),
-              sha256: process.env.SHA,
-              releasedAt
-            };
-            doc.releases = [entry, ...(doc.releases || []).filter(r => r.version !== process.env.TAG)];
-            doc.version = process.env.TAG.replace(/^v/, "");
-            doc.tag = process.env.TAG;
-            doc.name = `Kala ${process.env.TAG}`;
-            doc.published_at = releasedAt;
-            doc.download_url = entry.url;
-            doc.notes = process.env.NOTES;
-            fs.writeFileSync(p, JSON.stringify(doc, null, 2) + "\n");
-          '
+          PUBLISHED_AT="$(gh release view "$TAG" --repo "$REPO_SLUG" --json publishedAt --jq .publishedAt)"
+          export PUBLISHED_AT
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
-          git fetch origin main --depth=1
-          git checkout -B main origin/main
-          node -e '
-            const fs = require("fs");
-            const p = "releases/manifest.json";
-            const doc = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : { app: "Kala", package: "app.kala.ai", releases: [] };
-            const entry = {
-              version: process.env.TAG,
-              file: process.env.APK_FILE,
-              url: `https://github.com/${process.env.REPO_SLUG}/releases/download/${process.env.TAG}/${process.env.APK_FILE}`,
-              notes: process.env.NOTES,
-              sizeMB: Number(process.env.SIZE_MB),
-              sha256: process.env.SHA,
-              releasedAt: new Date().toISOString()
-            };
-            doc.releases = [entry, ...(doc.releases || []).filter(r => r.version !== process.env.TAG)];
-            fs.writeFileSync(p, JSON.stringify(doc, null, 2) + "\n");
-          '
-          git add releases/manifest.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish Kala APK ${TAG} manifest"
-          fi
-          for i in 1 2 3; do
-            if git push origin HEAD:main; then
+          for attempt in 1 2 3; do
+            git fetch origin refs/heads/legacy-ui-main:refs/remotes/origin/legacy-ui-main
+            git checkout -B manifest-legacy-ui refs/remotes/origin/legacy-ui-main
+            node -e '
+              const fs = require("fs");
+              const p = "releases/manifest.json";
+              const doc = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : { app: "Kala", package: "app.kala.ai", releases: [] };
+              const releasedAt = process.env.PUBLISHED_AT;
+              const sizeMB = Number(process.env.SIZE_MB);
+              if (!releasedAt || !Number.isFinite(sizeMB) || !/^[a-f0-9]{64}$/i.test(process.env.SHA || "")) {
+                throw new Error("Missing or invalid release metadata.");
+              }
+              const entry = {
+                version: process.env.TAG,
+                file: process.env.APK_FILE,
+                url: `https://github.com/${process.env.REPO_SLUG}/releases/download/${process.env.TAG}/${process.env.APK_FILE}`,
+                notes: process.env.NOTES,
+                sizeMB,
+                sha256: process.env.SHA,
+                releasedAt
+              };
+              doc.releases = [entry, ...(doc.releases || []).filter(r => r.version !== process.env.TAG)];
+              doc.version = process.env.TAG.replace(/^v/, "");
+              doc.tag = process.env.TAG;
+              doc.name = `Kala ${process.env.TAG}`;
+              doc.published_at = releasedAt;
+              doc.download_url = entry.url;
+              doc.notes = process.env.NOTES;
+              fs.writeFileSync(p, JSON.stringify(doc, null, 2) + "\n");
+            '
+            git add releases/manifest.json
+            if git diff --cached --quiet; then
               break
             fi
-            git pull --rebase origin main
+            git commit -m "Publish Kala APK ${TAG} manifest"
+            if git push origin HEAD:refs/heads/legacy-ui-main; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Could not publish the release manifest to legacy-ui-main after 3 attempts." >&2
+              exit 1
+            fi
+          done
+
+          for attempt in 1 2 3; do
+            git fetch origin refs/heads/main:refs/remotes/origin/main
+            git fetch origin refs/heads/legacy-ui-main:refs/remotes/origin/legacy-ui-main
+            git checkout -B manifest-pages refs/remotes/origin/main
+            git show refs/remotes/origin/legacy-ui-main:releases/manifest.json > releases/manifest.json
+            git add releases/manifest.json
+            if git diff --cached --quiet; then
+              break
+            fi
+            git commit -m "Publish Kala APK ${TAG} manifest"
+            if git push origin HEAD:refs/heads/main; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Could not sync the release manifest to main after 3 attempts." >&2
+              exit 1
+            fi
           done

@@ -1950,7 +1950,7 @@ function exportKalaChats() {
 <script>
 const KALA_GOOGLE_CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
 const KALA_AUTH_KEY = "kala_google_auth_v1";
-const KALA_BACKUP_URL = "https://kala-ai.ravichandrasr091.workers.dev/v1/backup";
+const KALA_BACKUP_URL = "https://kala-api.ravichandrasr091.workers.dev/v1/backup";
 
 function getKalaAuth() {
   try { return JSON.parse(localStorage.getItem(KALA_AUTH_KEY) || "null"); } catch (e) { return null; }
@@ -2251,7 +2251,7 @@ if (typeof _origOpenKalaSettings === "function") {
 (function() {
   var STORE_KEY = "kala_threads_v1";
   var ACTIVE_KEY = "kala_active_thread_v1";
-  var WORKER_URL = "https://kala-ai.ravichandrasr091.workers.dev";
+  var WORKER_URL = "https://kala-api.ravichandrasr091.workers.dev";
 
   function loadThreads() {
     try {

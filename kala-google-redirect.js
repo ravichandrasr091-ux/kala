@@ -2,7 +2,7 @@
   "use strict";
 
   var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
-  var WORKER_BASE = "https://kala-ai.ravichandrasr091.workers.dev";
+  var WORKER_BASE = "https://kala-api.ravichandrasr091.workers.dev";
   var NONCE_KEY = "kala_google_oauth_nonce";
   var SESSION_ONLY_KEY = "kala_google_session_only";
   var NONCE_TIME_KEY = "kala_google_nonce_time";
@@ -437,7 +437,7 @@ window.kalaOpenExternalAuthUrl = function (url) {
 // --- Standalone Android native Google Sign-In (Credential Manager / Capacitor plugin) ---
 (function () {
   var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
-  var WORKER_BASE = "https://kala-ai.ravichandrasr091.workers.dev";
+  var WORKER_BASE = "https://kala-api.ravichandrasr091.workers.dev";
 
   function isNativeApp() {
     var cap = window.Capacitor;
