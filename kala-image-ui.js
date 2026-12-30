@@ -80,12 +80,13 @@
   }
 
   function errorCard({ prompt, reason, index }) {
+    const stopped = reason === "Stopped";
     return `<figure class="kala-image-card kala-image-card--error">
       <div class="kala-image-error">
-        <h3>Image couldn’t be generated</h3>
+        <h3>${stopped ? "Stopped" : "Image couldn’t be generated"}</h3>
         <p class="kala-image-error-prompt">${escapeHtml(prompt || "Image request")}</p>
-        <p class="kala-image-error-reason">${escapeHtml(reason || "The image service did not complete the request.")}</p>
-        <button type="button" class="kala-image-retry" onclick="regenerateMessage(${safeIndex(index)})">Retry</button>
+        <p class="kala-image-error-reason">${escapeHtml(stopped ? "Image generation was stopped." : reason || "The image service did not complete the request.")}</p>
+        <button type="button" class="kala-image-retry" onclick="regenerateMessage(${safeIndex(index)})">${stopped ? "Generate again" : "Retry"}</button>
       </div>
     </figure>`;
   }

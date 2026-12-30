@@ -173,6 +173,9 @@
     .suggestion-chip:hover { transform:translateY(-1px); border-color:rgba(168,199,250,.32); background:#24262a; }
     .suggestion-chip svg { width:18px; height:18px; flex:none; color:var(--accent); }
     .composer-send { min-width:44px; min-height:44px; }
+    .composer-send.is-stopping { background:#fca5a5; color:#1f1111; }
+    .composer-send.is-stopping:hover { background:#fecaca; }
+    .composer-stop-icon { width:13px; height:13px; border-radius:3px; background:currentColor; }
     .rail button, #mainHeader button, #composerBar button,
     #composerBar label, .message-actions button, .suggestion-chip { min-height:44px; }
     #historyList > div { min-height:44px; }
@@ -456,7 +459,7 @@
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 11a7 7 0 0 0 14 0m-7 7v3m-4 0h8"/></svg>
           </button>
           <textarea id="promptInput" rows="1" placeholder="Ask Kala anything" aria-label="Message Kala" class="flex-1 min-w-0 bg-transparent text-[15px] text-slate-100 placeholder-slate-500 resize-none focus:outline-none py-2 max-h-44"></textarea>
-          <button onclick="sendMessage()" aria-label="Send message" title="Send message" class="composer-send rounded-full bg-[#a8c7fa] text-[#131314] hover:bg-[#c4d9ff] flex items-center justify-center text-base font-semibold shrink-0">↑</button>
+          <button id="sendButton" onclick="handleSendButtonClick()" aria-label="Send message" title="Send message" class="composer-send rounded-full bg-[#a8c7fa] text-[#131314] hover:bg-[#c4d9ff] flex items-center justify-center text-base font-semibold shrink-0">↑</button>
         </div>
       </div>
     </div>
@@ -491,6 +494,7 @@
     imageEditMode: false,
     attachmentError: "",
     loading: false,
+    abortController: null,
     recognition: null,
     speakingMessageIndex: null,
     speakingButton: null,
@@ -501,10 +505,83 @@
       !(message.role === "assistant" && (message.model === "system" || message.authStatus))
     );
   }
+  function migrateLegacyThreads() {
+    let legacyThreads;
+    try {
+      legacyThreads = JSON.parse(localStorage.getItem("kala_threads_v1") || "[]");
+    } catch (error) {
+      console.warn("Could not read legacy Kala conversations.", error);
+      return "";
+    }
+    if (!Array.isArray(legacyThreads)) return "";
+
+    let migrated = false;
+    for (const thread of legacyThreads) {
+      if (!thread || typeof thread !== "object" || !Array.isArray(thread.messages)) continue;
+      const id = String(thread.id || `legacy_${Date.now()}_${state.chats.length}`);
+      const rawMessages = thread.messages.filter((message) =>
+        message && ["user", "assistant"].includes(message.role) && typeof message.content === "string"
+      );
+      const messages = [];
+      for (let index = 0; index < rawMessages.length; index += 1) {
+        const message = rawMessages[index];
+        const content = message.content.trim();
+        const withoutAction = content.replace(/\s+(?:Edit|Save & Resend|Cancel)$/, "");
+        const nextMessage = rawMessages[index + 1];
+        if (message.role === "user" && withoutAction !== content &&
+            nextMessage?.role === message.role && nextMessage.content.trim() === withoutAction) {
+          continue;
+        }
+        const previousMessage = messages[messages.length - 1];
+        if (previousMessage?.role === message.role && previousMessage.content === content) continue;
+        messages.push({ ...message, content });
+      }
+      if (!messages.length) continue;
+      const existingChat = state.chats.find((chat) => String(chat.id) === id);
+      if (existingChat) {
+        if (!existingChat.messages.length) {
+          existingChat.messages = messages;
+          if (!existingChat.title || existingChat.title === "New chat") {
+            existingChat.title = typeof thread.title === "string" && thread.title.trim()
+              ? thread.title.trim()
+              : messages.find((message) => message.role === "user")?.content.slice(0, 34) || "Recovered chat";
+          }
+          existingChat.updatedAt = Number(thread.updatedAt) || 0;
+          migrated = true;
+        }
+        continue;
+      }
+      state.chats.push({
+        id,
+        title: typeof thread.title === "string" && thread.title.trim()
+          ? thread.title.trim()
+          : messages.find((message) => message.role === "user")?.content.slice(0, 34) || "Recovered chat",
+        messages,
+        updatedAt: Number(thread.updatedAt) || 0,
+      });
+      migrated = true;
+    }
+    if (migrated) saveState();
+    const activeId = localStorage.getItem("kala_active_thread_v1") || "";
+    return state.chats.some((chat) => String(chat.id) === activeId) ? activeId : "";
+  }
+  const legacyActiveThreadId = migrateLegacyThreads();
 
   function saveState() {
     localStorage.setItem("kala_chats_v6", JSON.stringify(state.chats));
     localStorage.setItem("kala_quota_v6", JSON.stringify(state.quota));
+  }
+  function removeLegacyThread(id) {
+    try {
+      const legacyThreads = JSON.parse(localStorage.getItem("kala_threads_v1") || "[]");
+      if (Array.isArray(legacyThreads)) {
+        localStorage.setItem("kala_threads_v1", JSON.stringify(
+          legacyThreads.filter((thread) => String(thread?.id) !== String(id))
+        ));
+      }
+    } catch (error) {
+      console.warn("Could not remove the conversation from legacy history.", error);
+    }
   }
   function currentChat() { return state.chats.find(c => c.id === state.activeId); }
   function toggleAttachmentMenu() {
@@ -532,6 +609,7 @@
     }
     const h = rail.classList.toggle("hidden");
     openRailBtn.classList.toggle("hidden", !h);
+    openRailBtn.setAttribute("aria-expanded", String(!h));
   }
   function closeRail() {
     document.getElementById("rail").classList.remove("mobile-open");
@@ -632,6 +710,11 @@
       return renderResearchAnswer(message.content, message.sources);
     }
     return marked.parse(message.content || "");
+  }
+  function renderProcessingTrace(label) {
+    if (!label) return "";
+    const steps = "Analyzing request... → Routing to Vexen 1 local engine... → Preparing output... → Finalizing response...";
+    return `<details class="kala-proc-steps"><summary>${escapeHtml(label)}</summary><div>${escapeHtml(steps)}</div></details>`;
   }
   function imageFailureReason(error) {
     const detail = error instanceof Error ? error.message : String(error || "");
@@ -878,14 +961,36 @@
     closeRail();
     const id = Date.now().toString();
     state.chats.unshift({ id, title: "New chat", messages: [] });
-    state.activeId = id; state.attachments = []; state.imageEditMode = false; renderAttachments(); saveState(); render();
+    state.activeId = id;
+    localStorage.setItem("kala_active_thread_v1", id);
+    state.attachments = []; state.imageEditMode = false; renderAttachments(); saveState(); render();
   }
-  function clearCurrentChat() { const c = currentChat(); if (!c) return; c.messages = []; c.title = "New chat"; saveState(); render(); }
+  function clearCurrentChat() {
+    const chat = currentChat();
+    if (!chat) return;
+    chat.messages = [];
+    chat.title = "New chat";
+    removeLegacyThread(chat.id);
+    saveState();
+    render();
+  }
   function deleteChat(id, e) {
-    e.stopPropagation();
-    state.chats = state.chats.filter(c => c.id !== id);
-    if (state.activeId === id) { state.activeId = state.chats[0]?.id || null; if (!state.activeId) return newChat(); }
-    saveState(); render();
+    e?.stopPropagation();
+    const deletedId = String(id);
+    const wasActive = String(state.activeId) === deletedId;
+    state.chats = state.chats.filter((chat) => String(chat.id) !== deletedId);
+    removeLegacyThread(deletedId);
+    if (localStorage.getItem("kala_active_thread_v1") === deletedId) {
+      const nextActiveId = wasActive ? state.chats[0]?.id : state.activeId;
+      if (nextActiveId) localStorage.setItem("kala_active_thread_v1", String(nextActiveId));
+      else localStorage.removeItem("kala_active_thread_v1");
+    }
+    if (wasActive) {
+      state.activeId = state.chats[0]?.id || null;
+      if (!state.activeId) return newChat();
+    }
+    saveState();
+    render();
   }
   function fileToDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -1014,6 +1119,30 @@
     }
   }
 
+  function setSendButtonMode(stopping) {
+    const button = document.getElementById("sendButton");
+    button.classList.toggle("is-stopping", stopping);
+    button.setAttribute("aria-label", stopping ? "Stop generating" : "Send message");
+    button.setAttribute("title", stopping ? "Stop generating" : "Send message");
+    button.innerHTML = stopping
+      ? '<span class="composer-stop-icon" aria-hidden="true"></span><span class="sr-only">Stop</span>'
+      : "↑";
+  }
+
+  function stopCurrentRequest() {
+    if (state.abortController && !state.abortController.signal.aborted) {
+      state.abortController.abort();
+    }
+  }
+
+  function handleSendButtonClick() {
+    if (state.loading) {
+      stopCurrentRequest();
+      return;
+    }
+    sendMessage();
+  }
+
   async function sendMessage(overrideText, { regenerate = false } = {}) {
     if (state.loading) return;
     const rawText = (overrideText ?? promptInput.value).trim();
@@ -1026,9 +1155,13 @@
 
     const parts = [rawText];
     const images = [];
+    const textFiles = [];
     for (const a of state.attachments) {
       if (a.kind === "image") images.push(a.dataUrl);
-      else if (a.text) parts.push(`\n\n[Attached file: ${a.name}]\n${a.text}`);
+      else if (a.text) {
+        parts.push(`\n\n[Attached file: ${a.name}]\n${a.text}`);
+        textFiles.push({ name: a.name, text: a.text });
+      }
     }
     if (regenerate && imageEditMode && priorUserMessage?.images?.length) {
       images.push(...priorUserMessage.images);
@@ -1041,6 +1174,7 @@
         rawPrompt: parts.join("").trim(),
         images,
         files: state.attachments.map(({ kind, name }) => ({ kind, name })),
+        fileContext: textFiles,
         imageEdit: imageEditMode,
       });
       if (chat.title === "New chat") chat.title = (rawText || "Session").slice(0, 34);
@@ -1050,19 +1184,29 @@
       promptInput.value = "";
       promptInput.style.height = "auto";
     }
-    state.loading = true; saveState(); render();
+    const controller = new AbortController();
+    state.abortController = controller;
+    state.loading = true;
+    setSendButtonMode(true);
+    saveState(); render();
 
     const row = document.createElement("div");
     row.className = "flex items-start gap-3.5";
     let stopImageStatus = null;
     row.innerHTML = imageRequest
       ? `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div>${window.KalaImageUI.loadingCard(rawText)}`
-      : `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div><div class="thinking-indicator"><span class="thinking-orb" aria-hidden="true"></span><span>Thinking…</span></div>`;
+      : `<div class="assistant-avatar spark"><img src="assets/icon.png" alt="" /></div>`;
+    const processingIndicator = !imageRequest && window.KalaUX?.createProcessingIndicator
+      ? window.KalaUX.createProcessingIndicator()
+      : null;
+    if (processingIndicator) row.appendChild(processingIndicator);
+    else if (!imageRequest) row.insertAdjacentHTML("beforeend", '<div class="thinking-indicator"><span class="thinking-orb" aria-hidden="true"></span><span>Thinking…</span></div>');
     chatContainer.appendChild(row);
     if (imageRequest) stopImageStatus = window.KalaImageUI.startStatusCycle(row.querySelector("[data-kala-image-loading]"));
     chatScroll.scrollTop = chatScroll.scrollHeight;
 
     const t0 = performance.now();
+    let processingLabel = "Completed";
     try {
       let reply = "", researchSources = [], imageUrl = "", imageFilename = "";
       if (imageRequest) {
@@ -1070,6 +1214,7 @@
         const response = await fetch(`${imageApiBase}/v1/images/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             prompt: rawText,
             negative_prompt: "text, watermark, signature, logo, distorted objects, clutter",
@@ -1103,6 +1248,7 @@
         const response = await fetch(`${imageApiBase}/v1/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({ model: "kala:latest", messages: toWorkerMessages(chat) }),
         });
         const data = await response.json().catch(() => ({}));
@@ -1142,19 +1288,26 @@
         imageUrl,
         imageFilename,
         imagePrompt: imageUrl ? rawText : "",
+        processingTrace: imageRequest ? "" : processingLabel,
       });
     } catch (e) {
+      const wasAborted = controller.signal.aborted || (e instanceof Error && e.name === "AbortError");
+      processingLabel = wasAborted ? "Stopped" : "Request failed";
       const rawDetail = e instanceof Error ? e.message : String(e);
       const detail = e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(rawDetail)
         ? "Local Vexen 1 router offline — start cloudflared or update URL in Settings."
         : rawDetail;
       const elapsed = ((performance.now() - t0) / 1000).toFixed(1) + "s";
       chat.messages.push(imageRequest
-        ? { role: "assistant", content: "", model: "kala:latest", elapsed, imageError: { prompt: rawText, reason: imageFailureReason(rawDetail) } }
-        : { role: "assistant", content: `> ${detail}`, model: "kala:latest", elapsed });
+        ? { role: "assistant", content: "", model: "kala:latest", elapsed, imageError: { prompt: rawText, reason: wasAborted ? "Stopped" : imageFailureReason(rawDetail) } }
+        : { role: "assistant", content: wasAborted ? "Stopped." : `> ${detail}`, model: "kala:latest", elapsed, processingTrace: processingLabel });
     } finally {
       if (stopImageStatus) stopImageStatus();
-      state.loading = false; saveState(); renderQuota(); render();
+      if (processingIndicator) processingIndicator.stop(processingLabel);
+      state.abortController = null;
+      state.loading = false;
+      setSendButtonMode(false);
+      saveState(); renderQuota(); render();
     }
   }
 
@@ -1179,7 +1332,7 @@
     sendMessage(userMessage.rawPrompt || userMessage.content, { regenerate: true });
   }
 
-  function renderUserMessage(message) {
+  function renderUserMessage(message, index) {
     const images = (message.images || []).map(image => {
       const source = safeImageSource(image);
       return source
@@ -1189,15 +1342,69 @@
     const files = (message.files || []).map(file =>
       `<span class="rounded-full bg-black/20 px-2.5 py-1 text-[11px] text-slate-300">${escapeHtml(file.name)}</span>`
     ).join("");
-    return `<div class="flex justify-end"><div class="user-bubble max-w-[92%] md:max-w-[75%] space-y-2 rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${escapeHtml(message.content || "")}${images.length ? `<div class="flex flex-wrap gap-2">${images.join("")}</div>` : ""}${files ? `<div class="flex flex-wrap gap-1.5">${files}</div>` : ""}</div></div>`;
+    return `<div data-role="user" data-message-index="${index}" class="flex flex-col items-end gap-1"><div class="user-bubble max-w-[92%] md:max-w-[75%] space-y-2 rounded-3xl bg-[#282a2c] px-4 py-2.5 text-[15px] whitespace-pre-wrap">${escapeHtml(message.content || "")}${images.length ? `<div class="flex flex-wrap gap-2">${images.join("")}</div>` : ""}${files ? `<div class="flex flex-wrap gap-1.5">${files}</div>` : ""}</div><div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Edit message" title="Edit message" onclick="editUserMessage(${index})">Edit</button></div></div>`;
+  }
+
+  function editUserMessage(index) {
+    if (state.loading) return;
+    const chat = currentChat();
+    const message = chat?.messages[index];
+    const wrapper = chatContainer.querySelector(`[data-message-index="${index}"]`);
+    const bubble = wrapper?.querySelector(".user-bubble");
+    if (!message || !bubble || wrapper.querySelector(".kala-edit-box")) return;
+
+    const editor = document.createElement("textarea");
+    editor.className = "kala-edit-box";
+    editor.setAttribute("aria-label", "Edit your message");
+    editor.value = message.content === "[Attached files]" ? "" : message.content || "";
+    const actions = document.createElement("div");
+    actions.className = "kala-msg-actions";
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "kala-action-btn";
+    saveButton.textContent = "Save & Resend";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "kala-action-btn";
+    cancelButton.textContent = "Cancel";
+    actions.append(saveButton, cancelButton);
+    bubble.replaceChildren(editor, actions);
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+
+    cancelButton.addEventListener("click", () => render());
+    saveButton.addEventListener("click", () => {
+      const nextText = editor.value.trim();
+      if (!nextText && !message.images?.length && !message.files?.length) return;
+      const rawPrompt = message.rawPrompt || message.content || "";
+      const attachedContext = Array.isArray(message.fileContext)
+        ? message.fileContext.map((file) => `\n\n[Attached file: ${file.name}]\n${file.text}`).join("")
+        : message.content === "[Attached files]"
+          ? rawPrompt
+          : message.content && rawPrompt.startsWith(message.content)
+            ? rawPrompt.slice(message.content.length)
+            : "";
+      const nextRawPrompt = `${nextText}${attachedContext}`;
+      message.content = nextText || "[Attached files]";
+      message.rawPrompt = nextRawPrompt;
+      if (index === 0 && chat.title !== "New chat") {
+        chat.title = (nextText || "Session").slice(0, 34);
+      }
+      chat.messages = chat.messages.slice(0, index + 1);
+      saveState();
+      render();
+      sendMessage(nextRawPrompt, { regenerate: true });
+    });
   }
 
   function render() {
-    historyList.innerHTML = state.chats.map(c =>
-      `<div data-chat-id="${c.id}" onclick="state.activeId='${c.id}'; closeRail(); render();" class="group flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer ${c.id === state.activeId ? 'bg-white/[0.10] text-white' : 'text-slate-400 hover:bg-white/5'}">
-        <span class="truncate">${c.title}</span><button onclick="deleteChat('${c.id}', event)" class="opacity-0 group-hover:opacity-75 ml-2">×</button>
-      </div>`
-    ).join("");
+    historyList.innerHTML = state.chats
+      .filter((chat) => chat.messages.length || chat.pinned)
+      .map((chat) => `<div data-chat-id="${escapeHtml(chat.id)}" class="kala-chat-row group flex items-center justify-between px-3 py-2 rounded-lg ${chat.id === state.activeId ? 'bg-white/[0.10] text-white' : 'text-slate-400 hover:bg-white/5'}"><button type="button" class="kala-chat-select min-w-0 flex-1 truncate text-left" aria-current="${chat.id === state.activeId ? "true" : "false"}"><span class="truncate">${escapeHtml(chat.title || "Untitled chat")}</span></button></div>`)
+      .join("");
+    if (!historyList.children.length) {
+      historyList.innerHTML = '<div class="kala-list-empty px-3 py-2 text-xs text-slate-500">No recent chats</div>';
+    }
     const chat = currentChat();
     if (!chat || !chat.messages.length) {
       chatContainer.innerHTML = `<section class="welcome-state">
@@ -1214,8 +1421,8 @@
       return;
     }
     chatContainer.innerHTML = chat.messages.map((m, index) => m.role === "user"
-      ? renderUserMessage(m)
-      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${renderAssistantContent(m, index)}</div>${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
+      ? renderUserMessage(m, index)
+      : `<div class="flex items-start gap-3.5"><div class="assistant-avatar"><img src="assets/icon.png" alt="" /></div><div class="flex-1 min-w-0 space-y-2"><div class="prose-ai">${renderAssistantContent(m, index)}</div>${renderProcessingTrace(m.processingTrace)}${Array.isArray(m.sources) ? researchSourcesList(m.sources) : ""}<div class="message-actions flex flex-wrap items-center gap-1 text-xs text-slate-500"><button type="button" aria-label="Copy response" title="Copy response" onclick="copyMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button type="button" aria-label="Regenerate response" title="Regenerate response" onclick="regenerateMessage(${index})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 9A7 7 0 0 1 17 6.5L20 12M4 12l3 5.5A7 7 0 0 0 18.5 15"/></svg></button><button type="button" aria-label="${state.speakingMessageIndex === index ? "Stop reading aloud" : "Read aloud"}" title="${state.speakingMessageIndex === index ? "Stop reading" : "Read aloud"}" onclick="toggleReadAloud(${index}, this)">${state.speakingMessageIndex === index ? "Stop" : "Read aloud"}</button><span class="ml-2">kala:latest · ${m.elapsed || ""}</span></div></div></div>`
     ).join("");
     addCodeActions();
     chatScroll.scrollTop = chatScroll.scrollHeight;
@@ -1223,16 +1430,41 @@
   window.__kala = {
     selectChat: function(id) {
       if (!id || !state || !Array.isArray(state.chats)) return;
-      if (state.chats.some(function(c) { return c.id === id; })) {
-        state.activeId = id;
+      var selected = state.chats.find(function(c) { return String(c.id) === String(id); });
+      if (selected) {
+        state.activeId = selected.id;
+        localStorage.setItem("kala_active_thread_v1", String(selected.id));
         if (typeof closeRail === "function") closeRail();
         render();
       }
     },
     renameChat: function(id, title) {
       if (!id || !title || !state || !Array.isArray(state.chats)) return;
-      var hit = state.chats.find(function(c) { return c.id === id; });
-      if (hit) { hit.title = title; render(); }
+      var hit = state.chats.find(function(c) { return String(c.id) === String(id); });
+      if (hit) { hit.title = title; saveState(); render(); }
+    },
+    copyChatText: function(id) {
+      var chat = state.chats.find(function(c) { return String(c.id) === String(id); });
+      if (!chat) return "";
+      return [chat.title || "Kala conversation", ...chat.messages.map(function(message) {
+        var role = message.role === "user" ? "You" : "Kala";
+        var content = message.content || (message.imageUrl ? "[Generated image]" : "");
+        return role + ": " + content;
+      })].join("\n\n");
+    },
+    getActiveChatSnapshot: function() {
+      var chat = currentChat();
+      if (!chat) return null;
+      return {
+        id: String(chat.id),
+        title: chat.title || "Untitled chat",
+        messages: chat.messages.map(function(message) {
+          return {
+            role: message.role,
+            content: message.content || (message.imageUrl ? "[Generated image]" : "")
+          };
+        })
+      };
     },
     deleteChat: function(id) {
       if (!id) return;
@@ -1249,6 +1481,17 @@
 
   promptInput.addEventListener("input", () => { promptInput.style.height = "auto"; promptInput.style.height = Math.min(promptInput.scrollHeight, 176) + "px"; });
   promptInput.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  historyList.addEventListener("click", (event) => {
+    if (event.target.closest(".kala-chat-menu-btn, .kala-list-empty")) return;
+    const row = event.target.closest("[data-chat-id]");
+    if (!row) return;
+    const chat = state.chats.find((item) => String(item.id) === row.dataset.chatId);
+    if (!chat || state.activeId === chat.id) return;
+    state.activeId = chat.id;
+    localStorage.setItem("kala_active_thread_v1", String(chat.id));
+    closeRail();
+    render();
+  });
   document.addEventListener("click", event => {
     if (!document.getElementById("attachMenuWrap").contains(event.target)) closeAttachmentMenu();
   });
@@ -1260,7 +1503,11 @@
   });
 
   renderQuota(); refreshUsage();
-  if (!state.chats.length) newChat(); else { state.activeId = state.chats[0].id; render(); }
+  if (!state.chats.length) newChat();
+  else {
+    state.activeId = legacyActiveThreadId || state.chats[0].id;
+    render();
+  }
 </script>
 <div id="kalaSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" onclick="if(event.target===this)closeKalaSettings()">
   <div class="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#121318] text-slate-100 shadow-2xl overflow-hidden">
@@ -1737,114 +1984,6 @@ if (typeof _origOpenKalaSettings === "function") {
 
 <script>
 (function() {
-  // --- Inline Send <-> Stop Button Swap ---
-  var controllers = new Set();
-  var savedState = new WeakMap();
-
-  function getComposerSendButton() {
-    var input = document.querySelector('textarea[placeholder*="Kala" i], textarea, input[placeholder*="Kala" i]');
-    var container = input ? (input.closest('form') || (input.parentElement && input.parentElement.parentElement) || document) : document;
-    var candidates = Array.from(container.querySelectorAll('button'));
-    if (!candidates.length) candidates = Array.from(document.querySelectorAll('button'));
-    for (var i = candidates.length - 1; i >= 0; i--) {
-      var b = candidates[i];
-      var label = ((b.getAttribute("aria-label") || "") + " " + (b.title || "") + " " + (b.id || "")).toLowerCase();
-      if (/mic|voice|attach|upload|settings|clear|new chat/.test(label) && !/send|submit|stop/.test(label)) continue;
-      var rect = b.getBoundingClientRect();
-      if (rect.width >= 28 && rect.height >= 28) return b;
-    }
-    return candidates[candidates.length - 1] || null;
-  }
-
-  function renderStopState(active) {
-    var btn = getComposerSendButton();
-    if (!btn) return;
-    if (active) {
-      if (!savedState.has(btn)) {
-        savedState.set(btn, {
-          html: btn.innerHTML,
-          title: btn.getAttribute("title"),
-          aria: btn.getAttribute("aria-label")
-        });
-      }
-      btn.disabled = false;
-      btn.dataset.kalaStopActive = "1";
-      btn.setAttribute("title", "Stop generating");
-      btn.setAttribute("aria-label", "Stop generating");
-      btn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border-radius:2px;background:currentColor;"></span>';
-    } else {
-      var prev = savedState.get(btn);
-      if (prev) {
-        btn.innerHTML = prev.html;
-        if (prev.title !== null) btn.setAttribute("title", prev.title); else btn.removeAttribute("title");
-        if (prev.aria !== null) btn.setAttribute("aria-label", prev.aria); else btn.removeAttribute("aria-label");
-        savedState.delete(btn);
-      }
-      delete btn.dataset.kalaStopActive;
-    }
-  }
-
-  window.stopKalaGeneration = function() {
-    controllers.forEach(function(c) { try { c.abort(); } catch (e) {} });
-    controllers.clear();
-    renderStopState(false);
-  };
-
-  document.addEventListener("click", function(e) {
-    var btn = e.target.closest('button[data-kala-stop-active="1"]');
-    if (!btn) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    window.stopKalaGeneration();
-  }, true);
-
-  var _prevFetch = window.fetch;
-  window.fetch = function(input, init) {
-    var url = typeof input === "string" ? input : (input && input.url) || "";
-    var isGen = /\/v1\/(chat\/completions|research|responses)/.test(url);
-    if (!isGen) return _prevFetch.apply(this, arguments);
-
-    var controller = new AbortController();
-    var opts = Object.assign({}, init || {});
-    if (opts.signal) {
-      if (opts.signal.aborted) controller.abort();
-      else opts.signal.addEventListener("abort", function() { controller.abort(); }, { once: true });
-    }
-    opts.signal = controller.signal;
-
-    controllers.add(controller);
-    renderStopState(true);
-
-    return _prevFetch.call(this, input, opts).finally(function() {
-      controllers.delete(controller);
-      renderStopState(controllers.size > 0);
-    });
-  };
-
-  // --- Top-bar Sign out sync ---
-  function updateTopSignOut() {
-    var outBtn = document.getElementById("kalaTopSignOutBtn");
-    var authBtn = document.getElementById("kalaTopAuthBtn");
-    if (!KALA_AUTH_ENABLED) {
-      if (outBtn) outBtn.classList.add("hidden");
-      if (authBtn) authBtn.classList.add("hidden");
-      return;
-    }
-    var auth = typeof window.getKalaAuth === "function" ? window.getKalaAuth() : null;
-    if (outBtn) {
-      if (auth && (auth.token || auth.email)) outBtn.classList.remove("hidden");
-      else outBtn.classList.add("hidden");
-    }
-    if (authBtn) {
-      authBtn.textContent = (auth && auth.email) ? auth.email.split("@")[0] : "Log in";
-    }
-  }
-  setInterval(updateTopSignOut, 600);
-  window.addEventListener("DOMContentLoaded", updateTopSignOut);
-})();
-</script><!-- /kala-stop -->
-<script>
-(function() {
   var STORE_KEY = "kala_threads_v1";
   var ACTIVE_KEY = "kala_active_thread_v1";
   var WORKER_URL = "https://kala-ai.ravichandrasr091.workers.dev";
@@ -1861,6 +2000,10 @@ if (typeof _origOpenKalaSettings === "function") {
   }
 
   function scrapeCurrentMessages() {
+    var snapshot = window.__kala && window.__kala.getActiveChatSnapshot
+      ? window.__kala.getActiveChatSnapshot()
+      : null;
+    if (snapshot && Array.isArray(snapshot.messages)) return snapshot.messages;
     var msgs = [];
     var main = document.querySelector("main") || document.body;
     var nodes = main.querySelectorAll("[data-role], .message, [class*='chat-msg'], [class*='bubble']");
@@ -1879,13 +2022,17 @@ if (typeof _origOpenKalaSettings === "function") {
     var msgs = scrapeCurrentMessages();
     if (!msgs.length) return;
     var threads = loadThreads();
-    var activeId = localStorage.getItem(ACTIVE_KEY);
+    var snapshot = window.__kala && window.__kala.getActiveChatSnapshot
+      ? window.__kala.getActiveChatSnapshot()
+      : null;
+    var activeId = snapshot && snapshot.id ? snapshot.id : localStorage.getItem(ACTIVE_KEY);
     if (!activeId) {
       activeId = "t_" + Date.now();
-      localStorage.setItem(ACTIVE_KEY, activeId);
     }
+    localStorage.setItem(ACTIVE_KEY, activeId);
     var firstUser = msgs.find(function(m) { return m.role === "user"; });
-    var title = (firstUser ? firstUser.content : msgs[0].content).replace(/\s+/g, " ").slice(0, 42) || "Untitled chat";
+    var title = (snapshot && snapshot.title ? snapshot.title : (firstUser ? firstUser.content : msgs[0].content))
+      .replace(/\s+/g, " ").slice(0, 42) || "Untitled chat";
     var idx = threads.findIndex(function(t) { return t.id === activeId; });
     var entry = { id: activeId, title: title, updatedAt: Date.now(), messages: msgs };
     if (idx >= 0) threads[idx] = entry; else threads.unshift(entry);
