@@ -1,3 +1,4 @@
+import { validateResponse } from "./validator.js";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -254,6 +255,7 @@ export default {
         return json({
           ok: true,
           verified_math: verifiedMathResult,
+          validation: validateResponse({ query: mathInputText, reply: fullReply, verifiedMath: verifiedMathResult, sources: typeof sources !== "undefined" ? sources : [], searchUsed: typeof searchUsed !== "undefined" ? searchUsed : false }),
           provider: "cloudflare-workers-ai",
           model,
           reply,
