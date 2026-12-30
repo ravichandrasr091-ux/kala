@@ -1,11 +1,20 @@
 {
-  "version": "2.0.5",
-  "tag": "v2.0.5",
-  "name": "Kala v2.0.5",
-  "published_at": "2026-12-30T09:41:53Z",
-  "download_url": "https://github.com/ravichandrasr091-ux/kala/releases/download/v2.0.5/kala-v2.0.5.apk",
+  "version": "2.0.6",
+  "tag": "v2.0.6",
+  "name": "Kala v2.0.6",
+  "published_at": "2026-12-30T15:18:17.630Z",
+  "download_url": "https://github.com/ravichandrasr091-ux/kala/releases/download/v2.0.6/kala-v2.0.6.apk",
   "notes": "Connected Vexen 1 local router via Cloudflare Tunnel, added local Automatic1111/Forge image endpoint support, cleaned Settings defaults, and bumped release to v2.0.5.",
   "releases": [
+    {
+      "version": "v2.0.6",
+      "file": "kala-v2.0.6.apk",
+      "url": "https://github.com/ravichandrasr091-ux/kala/releases/download/v2.0.6/kala-v2.0.6.apk",
+      "notes": "Kala standalone Android build",
+      "sizeMB": 3.98,
+      "sha256": "fa252a9697fa200200cc452892e5771aaad6eda4ce8b33d4cf624bd63f8d2fa3",
+      "releasedAt": "2026-12-30T15:18:17.630Z"
+    },
     {
       "version": "v2.0.5",
       "file": "kala-v2.0.5.apk",
@@ -13,7 +22,7 @@
       "notes": "Kala standalone Android build",
       "sizeMB": 3.96,
       "sha256": "d3bc8d79854966280ef4f2cde7af365c7fb34c4acc3cd135fd3f30b2ff7626fa",
-      "releasedAt": "2026-12-30T09:43:53.120Z"
+      "releasedAt": "2026-12-30T09:43:53.12Z"
     },
     {
       "version": "v2.0.4",
