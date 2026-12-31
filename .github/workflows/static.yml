@@ -31,9 +31,9 @@ jobs:
         with:
           ref: main
           path: current-pages
-      - name: Overlay current chat and settings pages
+      - name: Overlay current pages and dashboard link
         run: |
-          cp current-pages/index.html current-pages/settings.html site/
+          cp current-pages/index.html current-pages/settings.html current-pages/dev-dashboard.js site/
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

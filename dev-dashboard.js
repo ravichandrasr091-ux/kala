@@ -36,9 +36,7 @@
     function syncTab() {
       const user = getCurrentUser();
       if (user) recordLocalUser(user);
-      const isAdmin = !!(user && user.email === ADMIN_EMAIL);
       const existing = document.getElementById("kalaDevDashTab");
-      if (!isAdmin) { if (existing) existing.remove(); return; }
       if (existing) return;
 
       const link = document.createElement("a");
