@@ -21,11 +21,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Pages source
+      - name: Checkout Pages static assets
+        uses: actions/checkout@v4
+        with:
+          ref: legacy-ui-main
+          path: site
+      - name: Checkout current chat and settings pages
         uses: actions/checkout@v4
         with:
           ref: main
-          path: site
+          path: current-pages
+      - name: Overlay current chat and settings pages
+        run: |
+          cp current-pages/index.html current-pages/settings.html site/
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
