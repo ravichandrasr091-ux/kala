@@ -1016,8 +1016,16 @@
             filename,
           }),
         });
-        const data = await response.json().catch(() => ({}));
+        const contentType = (response.headers.get("content-type") || "").toLowerCase();
         if (!response.ok) {
+          const body = await response.text();
+          let data = {};
+          if (body.trim()) {
+            try {
+              const parsed = JSON.parse(body);
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed;
+            } catch {}
+          }
           const detail = typeof data.detail === "string" && data.detail.trim()
             ? data.detail.trim()
             : typeof data.error === "string" && data.error.trim()
@@ -1025,26 +1033,45 @@
               : "Image generation request failed.";
           throw new Error(`${detail} (HTTP ${response.status})`);
         }
-        const envelope = getRouterEnvelope(data);
-        if (envelope) {
-          if (envelope.mode === "tool_error") throw new Error(envelope.text || "Image generation failed.");
-          imageUrls = envelope.imageUrls;
-          imageUrl = imageUrls[0] || "";
-          if (envelope.mode !== "chat" && !imageUrl) throw new Error("Image service returned no usable image.");
-          imageFilename = typeof data.filename === "string" && data.filename.trim()
-            ? data.filename.trim().split(/[\\/]/).pop()
-            : filename;
-          reply = envelope.text || (imageUrl ? "Generated image" : "No response.");
-        } else {
-          if (typeof data.base64 !== "string" || !/^[a-z0-9+/=_-]+$/i.test(data.base64)) {
-            throw new Error("Image service returned an invalid PNG payload.");
-          }
-          imageUrl = `data:image/png;base64,${data.base64}`;
-          if (!safeImageSource(imageUrl)) throw new Error("Image service returned an unusable PNG payload.");
-          imageFilename = typeof data.filename === "string" && data.filename.trim()
-            ? data.filename.trim().split(/[\\/]/).pop()
-            : filename;
+        if (/^image\/(?:png|jpe?g|webp)(?:\s*;|$)/i.test(contentType)) {
+          const blob = await response.blob();
+          const ext = contentType.includes("jpeg") || contentType.includes("jpg")
+            ? "jpg"
+            : contentType.includes("webp")
+              ? "webp"
+              : "png";
+          const reader = new FileReader();
+          imageUrl = await new Promise((resolve, reject) => {
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = () => reject(new Error("Failed to read generated image."));
+            reader.readAsDataURL(blob);
+          });
+          if (!safeImageSource(imageUrl)) throw new Error("Image service returned an unusable image.");
+          imageFilename = (response.headers.get("X-Kala-Filename") || filename.replace(/\.(png|jpe?g|webp)$/i, `.${ext}`)).split(/[\\/]/).pop();
           reply = "Generated image";
+        } else {
+          const data = await response.json().catch(() => ({}));
+          const envelope = getRouterEnvelope(data);
+          if (envelope) {
+            if (envelope.mode === "tool_error") throw new Error(envelope.text || "Image generation failed.");
+            imageUrls = envelope.imageUrls;
+            imageUrl = imageUrls[0] || "";
+            if (envelope.mode !== "chat" && !imageUrl) throw new Error("Image service returned no usable image.");
+            imageFilename = typeof data.filename === "string" && data.filename.trim()
+              ? data.filename.trim().split(/[\\/]/).pop()
+              : filename;
+            reply = envelope.text || (imageUrl ? "Generated image" : "No response.");
+          } else {
+            if (typeof data.base64 !== "string" || !/^[a-z0-9+/=_-]+$/i.test(data.base64)) {
+              throw new Error("Image service returned an invalid PNG payload.");
+            }
+            imageUrl = `data:image/png;base64,${data.base64}`;
+            if (!safeImageSource(imageUrl)) throw new Error("Image service returned an unusable PNG payload.");
+            imageFilename = typeof data.filename === "string" && data.filename.trim()
+              ? data.filename.trim().split(/[\\/]/).pop()
+              : filename;
+            reply = "Generated image";
+          }
         }
       } else {
         const response = await fetch(`${imageApiBase}/v1/chat`, {
