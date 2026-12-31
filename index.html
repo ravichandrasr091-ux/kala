@@ -5,127 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Kala</title>
   <script>
-// === Kala Worker + Local Fallback Helper ===
-const KALA_WORKER_URL = "https://kala-worker.<your-subdomain>.workers.dev";
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
     const KALA_AUTH_ENABLED = false;
     const KALA_GUEST_PROFILE = Object.freeze({ name: "Ravichandra", email: "local@kala.ai" });
   </script>
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon.png" />
   <link rel="apple-touch-icon" href="assets/icon.png" />
   <script src="https://cdn.tailwindcss.com">
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===</script>
+</script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js">
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===</script>
+</script>
   <style>
     :root { --bg:#131314; --rail:#1e1f20; --pill:#1e1f20; --line:#2f3136; --ink:#e3e3e3; --muted:#9aa0a6; --accent:#a8c7fa; }
     body { background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; }
@@ -399,44 +287,6 @@ async function postKala(path, payload, byokKey = "") {
 
   </style>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
   if (KALA_AUTH_ENABLED) {
     var kalaGoogleRedirectScript = document.createElement("script");
     kalaGoogleRedirectScript.src = "kala-google-redirect.js";
@@ -445,44 +295,6 @@ async function postKala(path, payload, byokKey = "") {
   }
 </script>
 <script type="module">
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
   if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
     window.kalaCapacitorPluginsReady = Promise.all([
       import("https://esm.sh/@capacitor/app@6.0.0?bundle"),
@@ -635,44 +447,6 @@ async function postKala(path, payload, byokKey = "") {
   </aside>
 
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
   const defaultApiBase = "https://kala-ai.ravichandrasr091.workers.dev";
   const DEFAULT_IMAGE_API_BASE = "https://kala-api.ravichandrasr091.workers.dev";
   const IMAGE_API_BASE_KEY = "kala_image_api_base";
@@ -1505,44 +1279,6 @@ async function postKala(path, payload, byokKey = "") {
   </div>
 </div>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 const KALA_PREFS_KEY = "kala_prefs_v1";
 function getKalaPrefs() {
   try { return Object.assign({ tone: "balanced", instructions: "", autoImg: true, autoResearch: true, voice: false }, JSON.parse(localStorage.getItem(KALA_PREFS_KEY) || "{}")); }
@@ -1631,44 +1367,6 @@ function exportKalaChats() {
 }
 </script>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 const KALA_GOOGLE_CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
 const KALA_AUTH_KEY = "kala_google_auth_v1";
 const KALA_BACKUP_URL = "https://kala-ai.ravichandrasr091.workers.dev/v1/backup";
@@ -1812,44 +1510,6 @@ if (typeof _origOpenKalaSettings === "function") {
 </div>
 
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 (function() {
   var CLIENT_ID = "285521459099-86m9rj857r03km6qha57kbi3mv73bseg.apps.googleusercontent.com";
   var LOCAL_KEY = "kala_google_auth_v1";
@@ -1971,44 +1631,6 @@ async function postKala(path, payload, byokKey = "") {
 })();
 </script>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 (function() {
   function updateTopSignOut() {
     var outBtn = document.getElementById("kalaTopSignOutBtn");
@@ -2045,44 +1667,6 @@ async function postKala(path, payload, byokKey = "") {
 
 
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 (function() {
   // --- Inline Send <-> Stop Button Swap ---
   var controllers = new Set();
@@ -2191,44 +1775,6 @@ async function postKala(path, payload, byokKey = "") {
 })();
 </script><!-- /kala-stop -->
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 (function() {
   var STORE_KEY = "kala_threads_v1";
   var ACTIVE_KEY = "kala_active_thread_v1";
@@ -2335,44 +1881,6 @@ async function postKala(path, payload, byokKey = "") {
 <!-- KALA_DRAWER_HELPER_START -->
 <style>@media print { #rail, #mainHeader, #artifactDrawer, #kalaAccountPopover, form { display:none !important; } body, main { background:#fff !important; color:#000 !important; } }</style>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 (function() {
   var ACCT_KEY = "kala_accounts_v1";
   var ACTIVE_KEY = "kala_active_account_v1";
@@ -2466,161 +1974,12 @@ async function postKala(path, payload, byokKey = "") {
 </script>
 <!-- KALA_DRAWER_HELPER_END -->
   <script src="chat-menu.js" defer>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===</script>
+</script>
   <script src="dev-dashboard.js">
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===</script>
+</script>
   <script src="apk-tab.js">
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===</script>
+</script>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 if (KALA_AUTH_ENABLED) {
   var kalaSupabaseScript = document.createElement("script");
   kalaSupabaseScript.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
@@ -2694,44 +2053,6 @@ async function kalaSupabaseEmailAuth(mode) {
 }
 </script>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 if (KALA_AUTH_ENABLED) {
 (function bindKalaSupabaseAuth() {
   if (window.__kalaSupaBound) return;
@@ -2761,44 +2082,6 @@ if (KALA_AUTH_ENABLED) {
 }
 </script>
 <script>
-// === Kala Worker + Local Fallback Helper ===
-
-const KALA_LOCAL_URL  = "http://127.0.0.1:8787";
-
-function getKalaApiBase() {
-  const saved = (localStorage.getItem("kala_api_url") || "").trim();
-  if (saved) return saved.replace(/\/+$/, "");
-  const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-  return isLocal ? KALA_LOCAL_URL : KALA_WORKER_URL;
-}
-
-async function postKala(path, payload, byokKey = "") {
-  const base = getKalaApiBase();
-  const headers = { "Content-Type": "application/json" };
-  if (byokKey) headers["Authorization"] = `Bearer ${byokKey}`;
-
-  try {
-    const res = await fetch(``, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    if (base === KALA_LOCAL_URL) {
-      const res = await fetch(``, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
-      return await res.json();
-    }
-    throw err;
-  }
-}
-// === End Kala Helper ===
 if (KALA_AUTH_ENABLED) {
 window.handleKalaAuthSubmit = function (e) {
   e.preventDefault();
