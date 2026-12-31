@@ -466,11 +466,21 @@
     speakingButton: null,
     quota: { used: 0, limit: 1000 },
   };
+  let migratedAuthErrors = false;
   for (const chat of state.chats) {
     chat.messages = chat.messages.filter((message) =>
       !(message.role === "assistant" && (message.model === "system" || message.authStatus))
     );
+    for (const message of chat.messages) {
+      if (message.role !== "assistant" || typeof message.content !== "string") continue;
+      const cleanContent = getUserFacingRequestError(new Error(message.content));
+      if (cleanContent !== message.content) {
+        message.content = cleanContent;
+        migratedAuthErrors = true;
+      }
+    }
   }
+  if (migratedAuthErrors) localStorage.setItem("kala_chats_v6", JSON.stringify(state.chats));
 
   function saveState() {
     localStorage.setItem("kala_chats_v6", JSON.stringify(state.chats));
