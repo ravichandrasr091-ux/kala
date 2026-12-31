@@ -448,10 +448,10 @@
 
 <script>
   const defaultApiBase = "https://kala-ai.ravichandrasr091.workers.dev";
-  const DEFAULT_IMAGE_API_BASE = "https://kala-api.ravichandrasr091.workers.dev";
+  const KALA_WORKER_URL = "https://kala-api.ravichandrasr091.workers.dev";
   const IMAGE_API_BASE_KEY = "kala_image_api_base";
   const savedImageApiBase = (localStorage.getItem(IMAGE_API_BASE_KEY) || "").trim();
-  let imageApiBase = (savedImageApiBase && !/[<>]|your-/i.test(savedImageApiBase) ? savedImageApiBase : DEFAULT_IMAGE_API_BASE).replace(/\/+$/, "");
+  let imageApiBase = (savedImageApiBase && !/[<>]|your-/i.test(savedImageApiBase) ? savedImageApiBase : KALA_WORKER_URL).replace(/\/+$/, "");
   const MAX_IMAGE_ATTACHMENTS = 4;
   const MAX_TEXT_FILE_CHARS = 20000;
   localStorage.removeItem("kala_settings_v6");
@@ -1304,7 +1304,7 @@ function openKalaSettings() {
   document.getElementById("ksAutoImg").checked = !!p.autoImg;
   document.getElementById("ksAutoResearch").checked = !!p.autoResearch;
   document.getElementById("ksVoice").checked = !!p.voice;
-  document.getElementById("kalaImageApiBase").value = imageApiBase || DEFAULT_IMAGE_API_BASE;
+  document.getElementById("kalaImageApiBase").value = imageApiBase || KALA_WORKER_URL;
   document.getElementById("kalaImageApiBaseError").classList.add("hidden");
   const rem = Math.max(0, (Number(state && state.quota && state.quota.limit) || 1000) - (Number(state && state.quota && state.quota.used) || 0));
   document.getElementById("ksQuotaVal").textContent = rem + " / " + (Number(state && state.quota && state.quota.limit) || 1000) + " remaining";
@@ -1346,7 +1346,7 @@ function saveKalaSettings() {
   const imageBaseError = document.getElementById("kalaImageApiBaseError");
   let nextImageApiBase;
   try {
-    const rawBase = document.getElementById("kalaImageApiBase").value.trim() || DEFAULT_IMAGE_API_BASE;
+    const rawBase = document.getElementById("kalaImageApiBase").value.trim() || KALA_WORKER_URL;
     if (/[<>]|your-/i.test(rawBase)) throw new Error("Replace the placeholder with a real API base URL.");
     const parsedBase = new URL(rawBase);
     if (!["http:", "https:"].includes(parsedBase.protocol) || parsedBase.username || parsedBase.password || parsedBase.search || parsedBase.hash) {
