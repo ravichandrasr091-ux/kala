@@ -472,9 +472,12 @@
       !(message.role === "assistant" && (message.model === "system" || message.authStatus))
     );
     for (const message of chat.messages) {
-      if (message.role !== "assistant" || typeof message.content !== "string") continue;
+      const savedRequestError = message.role === "system" && message.kind === "request-error";
+      if ((message.role !== "assistant" && !savedRequestError) || typeof message.content !== "string") continue;
       const cleanContent = getUserFacingRequestError(new Error(message.content));
       if (cleanContent !== message.content) {
+        message.role = "assistant";
+        delete message.kind;
         message.content = cleanContent;
         migratedAuthErrors = true;
       }
